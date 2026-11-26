@@ -1,39 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ensureWavDataUrl } from "@/lib/audio-wav";
+import { GEMINI_VOICES } from "@/lib/personas";
 
 export const maxDuration = 120;
 
-/**
- * Converts raw 16-bit linear PCM audio buffer to standard RIFF/WAVE container.
- * This allows all modern HTML5 <audio> players and browsers to play the audio natively.
- */
-function pcmToWav(
-  pcmBuffer: Buffer,
-  sampleRate = 24000,
-  numChannels = 1,
-  bitsPerSample = 16
-): Buffer {
-  const byteRate = (sampleRate * numChannels * bitsPerSample) / 8;
-  const blockAlign = (numChannels * bitsPerSample) / 8;
-  const dataSize = pcmBuffer.length;
-  const chunkSize = 36 + dataSize;
-
-  const header = Buffer.alloc(44);
-  header.write("RIFF", 0);
-  header.writeUInt32LE(chunkSize, 4);
-  header.write("WAVE", 8);
-  header.write("fmt ", 12);
-  header.writeUInt32LE(16, 16); // Subchunk1Size (16 for PCM)
-  header.writeUInt16LE(1, 20); // AudioFormat (1 for uncompressed PCM)
-  header.writeUInt16LE(numChannels, 22);
-  header.writeUInt32LE(sampleRate, 24);
-  header.writeUInt32LE(byteRate, 28);
-  header.writeUInt16LE(blockAlign, 32);
-  header.writeUInt16LE(bitsPerSample, 34);
-  header.write("data", 36);
-  header.writeUInt32LE(dataSize, 40);
-
-  return Buffer.concat([header, pcmBuffer]);
-}
+const PREBUILT_VOICE_IDS = new Set(GEMINI_VOICES.map((v) => v.id));
 
 export async function POST(req: NextRequest) {
   try {
@@ -41,14 +12,18 @@ export async function POST(req: NextRequest) {
     const {
       text,
       voiceName = "Kore",
-      model = "gemini-2.5-flash-preview-tts",
+      gender = "Female",
+      model = "gemini-3.8-flash-tts",
       apiKey: clientKey,
+      groqApiKey: clientGroqKey,
       directorPrompt,
     } = body as {
       text: string;
       voiceName?: string;
+      gender?: "Female" | "Male";
       model?: string;
       apiKey?: string;
+      groqApiKey?: string;
       directorPrompt?: string;
     };
 
@@ -62,6 +37,68 @@ export async function POST(req: NextRequest) {
         { error: "Text length exceeds maximum recommended limit (15,000 characters). Please split into smaller parts." },
         { status: 400 }
       );
+    }
+
+    let targetModel = model || "gemini-3.8-flash-tts";
+
+    // Groq Orpheus TTS path (English / Arabic Saudi)
+    if (targetModel.startsWith("canopylabs/orpheus")) {
+      const groqKey = (clientGroqKey || process.env.GROQ_API_KEY || "").trim();
+      if (!groqKey) {
+        return NextResponse.json(
+          { error: "Groq API key is required for Groq Orpheus TTS. Please enter your Groq API key in Settings." },
+          { status: 400 }
+        );
+      }
+      const orpheusVoice =
+        targetModel === "canopylabs/orpheus-arabic-saudi"
+          ? gender === "Male"
+            ? "fahad"
+            : "noura"
+          : gender === "Male"
+          ? "daniel"
+          : "autumn";
+
+      const startTime = Date.now();
+      const groqRes = await fetch("https://api.groq.com/openai/v1/audio/speech", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${groqKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: targetModel,
+          input: cleanText,
+          voice: orpheusVoice,
+          response_format: "wav",
+        }),
+      });
+
+      if (!groqRes.ok) {
+        const errData = await groqRes.json().catch(() => ({}));
+        const msg =
+          errData?.error?.message ||
+          `Groq Orpheus TTS failed (${groqRes.status}: ${groqRes.statusText})`;
+        return NextResponse.json({ error: msg, status: groqRes.status }, { status: groqRes.status });
+      }
+
+      const arrBuf = await groqRes.arrayBuffer();
+      const wavBuffer = Buffer.from(arrBuf);
+      const { audioDataUrl, sampleRate, durationSeconds } = ensureWavDataUrl(
+        wavBuffer.toString("base64"),
+        "audio/wav"
+      );
+
+      return NextResponse.json({
+        success: true,
+        audioDataUrl,
+        durationSeconds,
+        sampleRate,
+        voiceName: orpheusVoice,
+        model: targetModel,
+        sizeBytes: wavBuffer.length,
+        elapsedMs: Date.now() - startTime,
+      });
     }
 
     const apiKey = (clientKey || process.env.GEMINI_API_KEY || "").trim();
@@ -84,35 +121,59 @@ Synthesize ONLY the exact spoken transcript below. Read the text strictly adheri
 ${cleanText}`;
     }
 
-    const targetModel = model || "gemini-2.5-flash-preview-tts";
-    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${apiKey}`;
+    const isGemini38 = targetModel.startsWith("gemini-3.8");
+    const PREVIEW_MODEL_FALLBACKS: Record<string, string> = {
+      "gemini-2.5-flash-tts": "gemini-2.5-flash-preview-tts",
+      "gemini-2.5-pro-tts": "gemini-2.5-pro-preview-tts",
+    };
+
+    const selectedVoice = (voiceName || "Kore").trim();
+    const isPrebuilt = PREBUILT_VOICE_IDS.has(selectedVoice);
+
+    // Per Gemini 3.8 migration guide: 3.8 treats `text` strictly verbatim; pass style via `speechMetadata`
+    const requestParts = isGemini38
+      ? [
+          {
+            text: cleanText,
+            ...(directorPrompt && typeof directorPrompt === "string" && directorPrompt.trim()
+              ? { speechMetadata: { style: directorPrompt.trim() } }
+              : {}),
+          },
+        ]
+      : [{ text: promptText }];
+
+    const voiceConfig = isPrebuilt
+      ? { prebuiltVoiceConfig: { voiceName: selectedVoice } }
+      : { voice: selectedVoice };
 
     const requestPayload: Record<string, any> = {
-      contents: [
-        {
-          parts: [{ text: promptText }],
-        },
-      ],
+      contents: [{ role: "user", parts: requestParts }],
       generationConfig: {
         responseModalities: ["AUDIO"],
         speechConfig: {
-          voiceConfig: {
-            prebuiltVoiceConfig: {
-              voiceName: voiceName || "Kore",
-            },
-          },
+          voiceConfig,
         },
       },
     };
 
     const startTime = Date.now();
-    const response = await fetch(apiUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(requestPayload),
-    });
+    const callGeminiTts = (modelId: string) =>
+      fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${apiKey}`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(requestPayload),
+        }
+      );
+
+    let response = await callGeminiTts(targetModel);
+    if (response.status === 404 && PREVIEW_MODEL_FALLBACKS[targetModel]) {
+      targetModel = PREVIEW_MODEL_FALLBACKS[targetModel];
+      response = await callGeminiTts(targetModel);
+    }
 
     const elapsedMs = Date.now() - startTime;
 
@@ -157,15 +218,10 @@ ${cleanText}`;
     const rawMime = audioPart.inlineData.mimeType as string;
     const base64Data = audioPart.inlineData.data as string;
 
-    const rateMatch = rawMime.match(/rate=(\d+)/);
-    const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
-
-    const pcmBuffer = Buffer.from(base64Data, "base64");
-    const wavBuffer = pcmToWav(pcmBuffer, sampleRate, 1, 16);
-    const wavBase64 = wavBuffer.toString("base64");
-    const audioDataUrl = `data:audio/wav;base64,${wavBase64}`;
-
-    const durationSeconds = +(pcmBuffer.length / (sampleRate * 2)).toFixed(2);
+    const { audioDataUrl, wavBuffer, sampleRate, durationSeconds } = ensureWavDataUrl(
+      base64Data,
+      rawMime
+    );
 
     return NextResponse.json({
       success: true,

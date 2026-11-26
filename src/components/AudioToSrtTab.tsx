@@ -32,9 +32,20 @@ import {
 import { TTSPoolState, getRemainingRequests } from "@/lib/tts-projects";
 import { parseSrtCues, cuesToSrt, formatSrtTime, SrtCue } from "@/lib/srt-chunker";
 import { splitAudioToChunks, ChunkDecodeError } from "@/lib/audio-chunker";
-import { saveAudioToQueue, saveSrtToQueue } from "@/lib/audio-storage";
-import { generateSmartTitle } from "@/lib/title-generator";
+import {
+  saveAudioToQueue,
+  saveSrtToQueue,
+  renameSrtInQueue,
+} from "@/lib/audio-storage";
+import { PersonaConfig } from "@/lib/personas";
+import {
+  generateStructuredName,
+  isStructuredName,
+  stripFileExtension,
+} from "@/lib/file-naming";
 import { numberedTitle, useFeatureTitles } from "@/lib/feature-titles";
+import InlineRename from "@/components/InlineRename";
+import { GEMINI_AUDIO_FLASH_MODELS } from "@/lib/gemini-text-models";
 
 export interface ChunkStatusItem {
   index: number;
@@ -118,39 +129,34 @@ type EngineId =
   | "groq-whisper-turbo"
   | "groq-whisper-v3"
   | "gemini-3.5-transcribe"
-  | "gemini-3.1-flash-lite"
-  | "gemini-3.5-flash-lite"
-  | "gemini-2.5-flash-lite"
-  | "gemini-2.5-flash"
-  | "gemini-3.5-flash"
-  | "gemini-3-flash"
-  | "gemini-3.6-flash"
-  | "gemini-3.7-flash"
+  | "gemini-4-hydrogen"
   | "gemini-3.8-flash"
+  | "gemini-3.6-flash"
+  | "gemini-3-flash-preview"
+  | "gemini-3-flash"
+  | "gemini-3.5-flash-lite"
+  | "gemini-3.1-flash-lite"
+  | "gemini-2.5-flash"
+  | "gemini-2.5-flash-lite"
   | "gemini-1.5-flash";
 
 const ENGINE_LABELS: Record<string, string> = {
   "groq-whisper-turbo": "Groq Whisper Large v3 Turbo",
   "groq-whisper-v3": "Groq Whisper Large v3",
-  "gemini-3.5-transcribe": "Google Gemini 3.5 Transcribe (Dedicated STT • Low Quota)",
-  "gemini-3.1-flash-lite": "Google Gemini 3.1 Flash Lite (High Quota • Recommended)",
-  "gemini-3.5-flash-lite": "Google Gemini 3.5 Flash Lite (High Quota)",
-  "gemini-2.5-flash-lite": "Google Gemini 2.5 Flash Lite",
-  "gemini-2.5-flash": "Google Gemini 2.5 Flash",
-  "gemini-3.5-flash": "Google Gemini 3.5 Flash",
+  "gemini-3.5-transcribe": "Google Gemini 3.5 Transcribe (Dedicated STT • 3 RPM / 25 RPD)",
+  ...Object.fromEntries(GEMINI_AUDIO_FLASH_MODELS.map((m) => [m.id, `Google ${m.label}`])),
   "gemini-3-flash": "Google Gemini 3 Flash",
-  "gemini-3.6-flash": "Google Gemini 3.6 Flash",
-  "gemini-3.7-flash": "Google Gemini 3.7 Flash",
-  "gemini-3.8-flash": "Google Gemini 3.8 Flash",
   "gemini-1.5-flash": "Google Gemini 1.5 Flash (Legacy → 2.5 Lite)",
 };
 
 interface AudioToSrtTabProps {
   poolState: TTSPoolState;
   onOpenKeys: () => void;
+  activePersona?: PersonaConfig;
   initialFile?: File | null;
   initialSourceLabel?: string | null;
   initialSrt?: string | null;
+  initialSrtName?: string | null;
   initialScript?: string | null;
   onSendToSrtCleaner?: (srtContent: string, audioFile?: File | null, audioLabel?: string | null, scriptText?: string | null) => void;
   onManualFileSelect?: () => void;
@@ -167,9 +173,11 @@ function formatClock(seconds: number): string {
 export default function AudioToSrtTab({
   poolState,
   onOpenKeys,
+  activePersona,
   initialFile,
   initialSourceLabel,
   initialSrt,
+  initialSrtName,
   initialScript,
   onSendToSrtCleaner,
   onManualFileSelect,
@@ -201,6 +209,8 @@ export default function AudioToSrtTab({
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   const [srtResult, setSrtResult] = useState<string | null>(null);
+  const [srtName, setSrtName] = useState<string>("");
+  const [srtVaultId, setSrtVaultId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [timingMeta, setTimingMeta] = useState<{
@@ -278,10 +288,50 @@ export default function AudioToSrtTab({
     // stale shared value se clobber ho jata.)
     if (initialSrt && initialSrt !== srtResult) {
       setSrtResult(initialSrt);
+      if (initialSrtName) {
+        setSrtName(stripFileExtension(initialSrtName));
+      } else if (!srtName) {
+        setSrtName(
+          generateStructuredName({
+            stage: "srtraw",
+            persona: activePersona,
+            sourceFilename: selectedFile?.name,
+          })
+        );
+      }
       setViewMode("sync-preview");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialSrt]);
+  }, [initialSrt, initialSrtName]);
+
+  // Keep SRT name synced if renamed from Asset Vault
+  useEffect(() => {
+    const handler = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ kind: "audio" | "srt"; id: string; name: string }>).detail;
+      if (!detail || detail.kind !== "srt") return;
+      if (srtVaultId && detail.id === srtVaultId) {
+        setSrtName(detail.name);
+      }
+    };
+    window.addEventListener("vault-item-renamed", handler);
+    return () => window.removeEventListener("vault-item-renamed", handler);
+  }, [srtVaultId]);
+
+  // Clear SRT output if deleted or cleared in Asset Vault
+  useEffect(() => {
+    const handler = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ all: boolean; id?: string }>).detail;
+      if (!detail) return;
+      if (detail.all || (detail.id && srtVaultId === detail.id)) {
+        setSrtResult(null);
+        setSrtName("");
+        setSrtVaultId(null);
+        setVaultSaved(false);
+      }
+    };
+    window.addEventListener("vault-srt-deleted", handler);
+    return () => window.removeEventListener("vault-srt-deleted", handler);
+  }, [srtVaultId]);
 
   // Linked ground-truth script (Studio se aayi ho to) — cleaner ko forward hogi.
   const [contextScript, setContextScript] = useState<string | null>(initialScript || null);
@@ -367,36 +417,42 @@ export default function AudioToSrtTab({
       stepDetail: "Formatting subtitle cues & applying word limits...",
     }));
 
-    // Smart title from spoken text only (never cue numbers/timestamps).
     const parsedCues = parseSrtCues(srtText);
-    const spokenText = parsedCues.map((c) => c.text).join(" ");
-    const smartTitle = generateSmartTitle(spokenText, "Audio Subtitles");
+    const audioTarget = sourceAudioFile || selectedFile;
+    const srtBaseName = generateStructuredName({
+      stage: "srtraw",
+      persona: activePersona,
+      sourceFilename: audioTarget?.name,
+    });
+    const newSrtVaultId = `srt_raw_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    setSrtName(srtBaseName);
+    setSrtVaultId(newSrtVaultId);
 
     // Step 5: Vault Save
     setProgressState((prev) => ({
       ...prev,
       stage: "finalizing",
       currentStepIndex: 5,
-      stepDetail: `Saving "${smartTitle}" to Asset Vault...`,
-      smartTitle,
+      stepDetail: `Saving "${srtBaseName}" to Asset Vault...`,
+      smartTitle: srtBaseName,
     }));
 
     // 1. Save SRT to Asset Vault (IndexedDB 20 SRTs FIFO)
     try {
       await saveSrtToQueue({
-        name: smartTitle,
+        id: newSrtVaultId,
+        name: srtBaseName,
         sourceTab: "audio-to-srt",
         cuesCount: parsedCues.length,
         srtContent: srtText,
         scriptStyle: effectiveScriptFx,
-        filename: `${smartTitle.toLowerCase().replace(/\s+/g, "-")}.srt`,
+        filename: `${srtBaseName}.srt`,
       });
     } catch (storageErr) {
       console.warn("Failed to persist SRT to Asset Vault:", storageErr);
     }
 
     // 2. Also persist audio in Asset Vault — File -> base64 dataUrl (independent of SRT save)
-    const audioTarget = sourceAudioFile || selectedFile;
     if (audioTarget && audioTarget instanceof Blob) {
       try {
         const dataUrl: string = await new Promise((resolve, reject) => {
@@ -406,8 +462,16 @@ export default function AudioToSrtTab({
           reader.readAsDataURL(audioTarget);
         });
         const ext = audioTarget.name?.split(".").pop()?.toLowerCase() || "mp3";
+        const audioVaultName =
+          audioTarget.name && isStructuredName(audioTarget.name)
+            ? stripFileExtension(audioTarget.name)
+            : generateStructuredName({
+                stage: "raw",
+                persona: activePersona,
+                sourceFilename: audioTarget.name,
+              });
         await saveAudioToQueue({
-          name: smartTitle,
+          name: audioVaultName,
           sourceTab: "audio-to-srt",
           durationSeconds: duration,
           sizeBytes: audioTarget.size,
@@ -427,7 +491,7 @@ export default function AudioToSrtTab({
       percent: 100,
       currentStepIndex: 5,
       stepDetail: "All steps complete! Live Sync Preview active.",
-      smartTitle,
+      smartTitle: srtBaseName,
     }));
     setViewMode("sync-preview");
   };
@@ -435,16 +499,26 @@ export default function AudioToSrtTab({
   const handleManualSaveToVault = async () => {
     if (!srtResult) return;
     const parsedCues = parseSrtCues(srtResult);
-    const spokenText = parsedCues.map((c) => c.text).join(" ");
-    const smartTitle = generateSmartTitle(spokenText, "Audio Subtitles");
+    const srtBaseName =
+      srtName ||
+      generateStructuredName({
+        stage: "srtraw",
+        persona: activePersona,
+        sourceFilename: selectedFile?.name,
+      });
+    const vaultId =
+      srtVaultId || `srt_raw_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    setSrtName(srtBaseName);
+    setSrtVaultId(vaultId);
 
     try {
       await saveSrtToQueue({
-        name: smartTitle,
+        id: vaultId,
+        name: srtBaseName,
         sourceTab: "audio-to-srt",
         cuesCount: parsedCues.length,
         srtContent: srtResult,
-        filename: `${smartTitle.toLowerCase().replace(/\s+/g, "-")}.srt`,
+        filename: `${srtBaseName}.srt`,
       });
 
       if (selectedFile && selectedFile instanceof Blob) {
@@ -455,8 +529,16 @@ export default function AudioToSrtTab({
           reader.readAsDataURL(selectedFile);
         });
         const ext = selectedFile.name?.split(".").pop()?.toLowerCase() || "mp3";
+        const audioVaultName =
+          selectedFile.name && isStructuredName(selectedFile.name)
+            ? stripFileExtension(selectedFile.name)
+            : generateStructuredName({
+                stage: "raw",
+                persona: activePersona,
+                sourceFilename: selectedFile.name,
+              });
         await saveAudioToQueue({
-          name: smartTitle,
+          name: audioVaultName,
           sourceTab: "audio-to-srt",
           durationSeconds: duration,
           sizeBytes: selectedFile.size,
@@ -1058,44 +1140,22 @@ export default function AudioToSrtTab({
                 className="w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-300 text-slate-800 text-xs font-medium focus:outline-none focus:border-amber-500"
               >
                 <option value="groq-whisper-turbo">
-                  Groq Whisper Large v3 Turbo (Ultra Fast • 2-5s • Word Timestamps)
+                  Groq Whisper Large v3 Turbo (20 RPM • 2K RPD • Ultra Fast)
                 </option>
                 <option value="groq-whisper-v3">
-                  Groq Whisper Large v3 (Maximum Accuracy • 99+ Languages)
+                  Groq Whisper Large v3 (20 RPM • 2K RPD • Max Accuracy)
                 </option>
-                <optgroup label="Gemini — Dedicated Transcribe (quota bahut kam)">
+                <optgroup label="Gemini — Dedicated Transcribe (3 RPM / 25 RPD)">
                   <option value="gemini-3.5-transcribe">
-                    Gemini 3.5 Transcribe (Plain STT • ~1 RPM / 25 RPD)
+                    Gemini 3.5 Transcribe (Plain STT • 3 RPM / 25 RPD)
                   </option>
                 </optgroup>
-                <optgroup label="Gemini — Flash (high quota, seedha SRT)">
-                  <option value="gemini-3.1-flash-lite">
-                    Gemini 3.1 Flash Lite (15 RPM / 500 RPD • Recommended)
-                  </option>
-                  <option value="gemini-3.5-flash-lite">
-                    Gemini 3.5 Flash Lite (15 RPM / 500 RPD)
-                  </option>
-                  <option value="gemini-2.5-flash-lite">
-                    Gemini 2.5 Flash Lite (10 RPM / 20 RPD)
-                  </option>
-                  <option value="gemini-2.5-flash">
-                    Gemini 2.5 Flash (5 RPM / 20 RPD)
-                  </option>
-                  <option value="gemini-3.5-flash">
-                    Gemini 3.5 Flash (5 RPM / 20 RPD)
-                  </option>
-                  <option value="gemini-3-flash">
-                    Gemini 3 Flash (5 RPM / 20 RPD)
-                  </option>
-                  <option value="gemini-3.6-flash">
-                    Gemini 3.6 Flash (5 RPM / 20 RPD)
-                  </option>
-                  <option value="gemini-3.7-flash">
-                    Gemini 3.7 Flash (5 RPM / 20 RPD)
-                  </option>
-                  <option value="gemini-3.8-flash">
-                    Gemini 3.8 Flash (5 RPM / 20 RPD)
-                  </option>
+                <optgroup label="Gemini — Multimodal (Capability Order • Hydrogen first)">
+                  {GEMINI_AUDIO_FLASH_MODELS.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label}
+                    </option>
+                  ))}
                 </optgroup>
               </select>
               <p className="text-[10px] text-slate-400 mt-1">
@@ -1411,9 +1471,21 @@ export default function AudioToSrtTab({
               </button>
             </div>
 
-            {/* Actions: Save to Vault, Copy, Download */}
+            {/* Actions: Rename, Save to Vault, Copy, Download */}
             {srtResult && (
-              <div className="flex items-center gap-1.5 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap">
+                <InlineRename
+                  value={srtName || "subtitles"}
+                  extension=".srt"
+                  size="xs"
+                  className="bg-white border border-slate-200 rounded-md px-2 py-0.5 max-w-[210px]"
+                  onRename={async (newName) => {
+                    setSrtName(newName);
+                    if (srtVaultId) {
+                      await renameSrtInQueue(srtVaultId, newName);
+                    }
+                  }}
+                />
                 <button
                   type="button"
                   onClick={handleManualSaveToVault}
@@ -1442,7 +1514,7 @@ export default function AudioToSrtTab({
 
                 <a
                   href={`data:text/plain;charset=utf-8,${encodeURIComponent(srtResult)}`}
-                  download={selectedFile ? `${selectedFile.name.replace(/\.[^/.]+$/, "")}.srt` : "subtitles.srt"}
+                  download={`${srtName || (selectedFile ? stripFileExtension(selectedFile.name) : "subtitles")}.srt`}
                   className="flex items-center gap-1 px-3 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-2xs cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />

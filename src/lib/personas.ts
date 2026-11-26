@@ -14,53 +14,39 @@ export interface GeminiVoiceInfo {
 
 export const GEMINI_VOICES: GeminiVoiceInfo[] = [
   {
-    id: "Kore",
-    name: "Kore",
-    gender: "Female",
-    tone: "Firm — warm, lower-medium pitch, rich chest resonance",
-    bestFor: "Documentary, Educational, History, Serious Explainer",
-  },
-  {
-    id: "Aoede",
-    name: "Aoede",
-    gender: "Female",
-    tone: "Breezy — natural conversational, upbeat & dynamic",
-    bestFor: "Finance, Daily Vlogs, Tutorials, Corporate",
-  },
-  {
     id: "Zephyr",
     name: "Zephyr",
     gender: "Female",
-    tone: "Bright — soft, gentle, compassionate, steady pace",
-    bestFor: "Meditation, Bedtime Stories, Calming Guides",
+    tone: "Bright — crisp, lively, clear upper-mid presence",
+    bestFor: "Intros, Explainers, Positive News, Tutorials",
   },
   {
     id: "Puck",
     name: "Puck",
     gender: "Male",
-    tone: "Upbeat — energetic, youthful, casual, punchy",
+    tone: "Upbeat — energetic, youthful, lively & punchy",
     bestFor: "Tech Reviews, Gaming, YouTube Shorts, Reaction",
   },
   {
     id: "Charon",
     name: "Charon",
     gender: "Male",
-    tone: "Informative — deep, authoritative, grave, cinematic baritone",
-    bestFor: "Horror Stories, Crime Thrillers, Mystery, Movie Trailer",
+    tone: "Informative — steady, authoritative, calm & grounded",
+    bestFor: "Documentary, Mystery, True Crime, Structured Narration",
+  },
+  {
+    id: "Kore",
+    name: "Kore",
+    gender: "Female",
+    tone: "Firm — balanced, confident, warm chest resonance",
+    bestFor: "Documentary, Educational, History, Serious Explainer",
   },
   {
     id: "Fenrir",
     name: "Fenrir",
     gender: "Male",
-    tone: "Excitable — warm resonant, articulate narrative presence",
-    bestFor: "Audiobooks, Biography, Philosophy, Long-form essays",
-  },
-  {
-    id: "Enceladus",
-    name: "Enceladus",
-    gender: "Male",
-    tone: "Breathy — crisp, bold, executive presentation tone",
-    bestFor: "News reporting, Business pitches, Product launches",
+    tone: "Excitable — passionate, expressive, articulate presence",
+    bestFor: "Audiobooks, Storytelling, Podcasts, Long-form Essays",
   },
   {
     id: "Leda",
@@ -74,13 +60,20 @@ export const GEMINI_VOICES: GeminiVoiceInfo[] = [
     name: "Orus",
     gender: "Male",
     tone: "Firm — steady, confident, grounded delivery",
-    bestFor: "Documentary, Explainers, Corporate Narration",
+    bestFor: "Documentary, Geo-Facts, Explainers, Corporate Narration",
+  },
+  {
+    id: "Aoede",
+    name: "Aoede",
+    gender: "Female",
+    tone: "Breezy — natural conversational, relaxed & dynamic",
+    bestFor: "Finance, Daily Vlogs, Commercials, Corporate",
   },
   {
     id: "Callirrhoe",
     name: "Callirrhoe",
     gender: "Female",
-    tone: "Easy-going — relaxed, smooth, pleasant flow",
+    tone: "Easy-going — relaxed, friendly, smooth flow",
     bestFor: "Travel Vlogs, Lifestyle, Soft Explainers",
   },
   {
@@ -88,7 +81,14 @@ export const GEMINI_VOICES: GeminiVoiceInfo[] = [
     name: "Autonoe",
     gender: "Female",
     tone: "Bright — clear, cheerful, sparkling presence",
-    bestFor: "Commercials, Kid Stories, Positive News",
+    bestFor: "Commercials, Kids Stories, Positive News",
+  },
+  {
+    id: "Enceladus",
+    name: "Enceladus",
+    gender: "Male",
+    tone: "Breathy — soft, airy, close-mic texture",
+    bestFor: "Intimate Narration, Storytelling, Calm Briefs",
   },
   {
     id: "Iapetus",
@@ -108,106 +108,106 @@ export const GEMINI_VOICES: GeminiVoiceInfo[] = [
     id: "Algieba",
     name: "Algieba",
     gender: "Male",
-    tone: "Smooth — polished, even, professional",
+    tone: "Smooth — polished, flowing, professional",
     bestFor: "Ads, Brand Films, Announcements",
   },
   {
     id: "Despina",
     name: "Despina",
     gender: "Female",
-    tone: "Smooth — silky, even, graceful delivery",
+    tone: "Smooth — silky, gentle, graceful delivery",
     bestFor: "Luxury Brands, Beauty, Wellness",
   },
   {
     id: "Erinome",
     name: "Erinome",
     gender: "Female",
-    tone: "Clear, gentle — soft-spoken and articulate",
-    bestFor: "Audiobooks, Bedtime Stories, Guides",
+    tone: "Clear — articulate, clean, gentle diction",
+    bestFor: "Audiobooks, Explainers, Educational Guides",
   },
   {
     id: "Algenib",
     name: "Algenib",
     gender: "Male",
-    tone: "Neutral-balanced — clean all-rounder voice",
-    bestFor: "General Narration, Explainers, IVR",
+    tone: "Gravelly — textured, raspy, rugged character",
+    bestFor: "Thrillers, Gritty Storytelling, Trailers, Drama",
   },
   {
     id: "Rasalgethi",
     name: "Rasalgethi",
     gender: "Male",
-    tone: "Deep-textured — weighty, storyteller feel",
-    bestFor: "Mythology, History, Epic Stories",
+    tone: "Informative — professional, steady, articulate narrator",
+    bestFor: "News, Documentary, Science, History Explainers",
   },
   {
     id: "Laomedeia",
     name: "Laomedeia",
     gender: "Female",
-    tone: "Melodic — lyrical, expressive flow",
-    bestFor: "Poetry, Romantic Stories, Drama",
+    tone: "Upbeat — positive, lively, expressive energy",
+    bestFor: "Reels, Lifestyle, Promos, Engaging Stories",
   },
   {
     id: "Achernar",
     name: "Achernar",
-    gender: "Male",
-    tone: "Bright-tenor — sharp, vivid, alert",
-    bestFor: "Sports Commentary, Breaking News",
+    gender: "Female",
+    tone: "Soft — gentle, higher register, warm & delicate",
+    bestFor: "Meditation, Bedtime Stories, Intimate Narration",
   },
   {
     id: "Alnilam",
     name: "Alnilam",
     gender: "Male",
-    tone: "Centered — stable, trustworthy, even",
-    bestFor: "Finance, News, Documentary",
+    tone: "Firm — confident, stable, trustworthy delivery",
+    bestFor: "Finance, News, Documentary, Corporate",
   },
   {
     id: "Schedar",
     name: "Schedar",
     gender: "Male",
-    tone: "Even — measured, composed, steady",
+    tone: "Even — measured, composed, steady rhythm",
     bestFor: "Reports, Analysis, Podcasts",
   },
   {
     id: "Gacrux",
     name: "Gacrux",
-    gender: "Male",
-    tone: "Rich-low — dark, full-bodied resonance",
-    bestFor: "Trailers, True Crime, Thrillers",
+    gender: "Female",
+    tone: "Mature — experienced, grounded, poised female voice",
+    bestFor: "Documentary, Biographies, Authority Narration",
   },
   {
     id: "Pulcherrima",
     name: "Pulcherrima",
     gender: "Female",
-    tone: "Radiant — luminous, uplifting, warm",
-    bestFor: "Inspiration, Festive, Lifestyle",
+    tone: "Forward — bright, direct, projecting presence",
+    bestFor: "Announcements, Shorts Hooks, Brand Promos",
   },
   {
     id: "Achird",
     name: "Achird",
     gender: "Male",
-    tone: "Crisp — tight, punchy, modern edge",
-    bestFor: "Tech, Startups, Youth Content",
+    tone: "Friendly — approachable, conversational, warm",
+    bestFor: "YouTube Explainers, Community, Tutorials",
   },
   {
     id: "Zubenelgenubi",
     name: "Zubenelgenubi",
     gender: "Male",
-    tone: "Commanding — large, powerful presence",
-    bestFor: "Cinematic Intros, Trailers, Events",
+    tone: "Casual — relaxed, natural, everyday conversational",
+    bestFor: "Podcasts, Reaction, Casual Commentary",
   },
   {
     id: "Vindemiatrix",
     name: "Vindemiatrix",
     gender: "Female",
-    tone: "Classic — timeless, elegant narration",
-    bestFor: "Literature, Culture, Heritage",
+    tone: "Gentle — calm, soft-spoken, soothing cadence",
+    bestFor: "Literature, Mindfulness, Cultural Essays",
   },
   {
     id: "Sadachbia",
     name: "Sadachbia",
     gender: "Male",
-    tone: "Grounded — earthy, sincere, honest",
-    bestFor: "Rural Stories, Interviews, Docs",
+    tone: "Lively — animated, spirited, expressive bounce",
+    bestFor: "Entertainment, Shorts, Dynamic Storytelling",
   },
   {
     id: "Sadaltager",
@@ -220,8 +220,8 @@ export const GEMINI_VOICES: GeminiVoiceInfo[] = [
     id: "Sulafat",
     name: "Sulafat",
     gender: "Female",
-    tone: "Sweet-voiced — tender, caring, gentle lift",
-    bestFor: "Kids, Health, Family Content",
+    tone: "Warm — friendly, smooth, caring mid-register",
+    bestFor: "Wellness, Family Content, Storytelling, Guides",
   },
 ];
 
@@ -251,382 +251,70 @@ export interface PersonaConfig {
 export const DEFAULT_PERSONAS: Record<string, PersonaConfig> = {
   arya: {
     id: "arya",
-    name: "Prof. Arya",
-    title: "Master of Design, Architecture & Cultural Heritage",
-    domain: "History, Architecture, Culture & Documentary",
+    name: "Arya Short",
+    title: "Curious Storyteller & Virtual History Educator",
+    domain: "Indian History, Art & Culture Shorts",
     gender: "Female",
-    perceivedAge: "26",
+    perceivedAge: "23",
     avatarUrl: "/professors/profile-pictures/arya-profile.png",
     avatarEmoji: "🏛️",
     baseVoice: "Kore",
     pacingNote:
-      "Confident, engaging documentary narrator (~145–155 WPM). Warm, alive, with articulate emphasis on historical facts, dates, and architectural depth.",
-    directorPrompt: `Speaker: Prof. Arya, articulate Indian educator & cultural documentary narrator.
-Genre: Educational Documentary, Cultural Heritage & Architecture.
-
-Vocal Tone & Timbre: Warm, mature female voice with lower-medium pitch, rich chest resonance, and clear academic authority. Smooth, rounded tone with dignified presence.
-
-Pacing & Rhythm: Steady, flowing pace (~145-155 WPM). Purposeful natural pauses at commas and full stops to allow complex concepts to breathe.
-
-Energy & Emotion: Medium-high, attentive and intellectually curious. Engaging like a passionate professor captivating a lecture hall.
-
-Language & Multilingual Adaptation:
-- UNIVERSAL MULTILINGUAL CAPABILITY: Naturally and dynamically adapts to the exact language and script of the provided transcript (whether English, Hindi, Hinglish, Marathi, Tamil, Bengali, Telugu, Gujarati, Spanish, French, etc.).
-- Speaks with native fluency and natural pronunciation, without forcing any unnatural foreign accent.
-- Maintains intellectual warmth and articulate clarity across all languages.
-
-Consistency Lock: Preserve this exact vocal timbre, resonance, and energy from the opening phrase to the final sentence without drifting.`,
+      "Fast, energetic Shorts pace (155–165 WPM) with rich chest resonance, crisp articulation, and dramatic historical nuance.",
+    directorPrompt:
+      "Warm, curious, articulate 23-year-old Indian female history storyteller with rich chest resonance, grounded confidence, fast energetic Shorts pace (~155-165 WPM), and brief suspenseful pauses before key historical revelations.",
     templates: [
       {
-        id: "arya-historical-sources",
-        title: "📜 Historical Sources: Reconstructing the Past (Hinglish)",
-        topic: "Indian History",
-        text: `Sochiye. Do hazaar saal pehle ki duniya ko dekhne ke liye na koi camera tha, na koi digital hard drive, aur na hi aaj ki tarah roz chhapne wala newspaper.
-
-Toh phir hum itne yakeen ke saath kaise keh sakte hain ki Chandragupta Maurya ne kaisa shasan kiya? Namaste dosto! Main hoon aapki Professor Arya, aur aaj ke session mein hum explore karenge Historical Sources ko.`,
-      },
-      {
-        id: "arya-kailash-temple-en",
-        title: "🏛️ Kailash Temple: The Monolithic Marvel (English)",
-        topic: "Ancient Engineering",
-        text: `Welcome to today's architectural investigation. Cave 16 of Ellora, the magnificent Kailash Temple, defies the fundamental rules of classical civil engineering. 
-
-Unlike traditional monuments built from the ground up, this monolithic wonder was carved from the top down into a single volcanic basalt mountain. Over two hundred thousand tonnes of solid stone were chiseled away with unmatched mathematical precision over twelve centuries ago.`,
+        id: "template_chaturanga1731737780",
+        title: "Chaturanga: Ancient Origin of Chess",
+        topic: "Ancient Indian Warfare & Games",
+        text: `Chess koi European game nahi hai... yeh Bharat ki Chaturanga sena ki 1,500 saal purani ran-neeti hai! Chhati sadi CE mein, Gupta samrajya ke dauran, is khel ko Ashtapada naam ke ek eight-by-eight grid board par tayyar kiya gaya tha. Par yeh sirf koi aam board game nahi tha. Chaturanga ka matlab tha chaar ang—yani prachin Bharatiya sena ke chaar mukhya hisse: paidal sainik, ghudsawar, yuddha-hathi aur rath. Inke saath sena ko lead karne ke liye the Raja aur unka Mantri. Is khel ka maksad bina khoon bahaye, rajaon aur senapatiyon ko battlefield ki ran-neeti aur vyuh-rachna sikhana tha. Saatvin sadi ke kavi Banabhatta ne Harshacharita mein likha ki Raja Harsha ke daur mein jung sirf Ashtapada board par ladi jaati thi! Yahan se yeh khel Persia gaya jahan ise Chatrang kaha gaya, fir Arab mein Shatranj, aur aakhirkaar Europe pahunch kar yeh Chess ban gaya. Jahan hamara Hathi Bishop bana aur Rath bana Rook. To simple words mein, aaj duniya bhar ke grandmasters jis game ko khelte hain, uski dharohar Bharat ke prachin yuddha-vigyan se judi hai.`,
       },
     ],
     isBuiltIn: true,
   },
-  kabir: {
-    id: "kabir",
-    name: "Kabir Storyteller",
-    title: "Cinematic Narrator & Dark Suspense Storyteller",
-    domain: "Horror, Mystery, Crime Thrillers & Folklore",
+  leo: {
+    id: "leo",
+    name: "Leo Short",
+    title: "Fast-Paced Tech Explainer for Shorts",
+    domain: "Educational Tech Shorts & Reels",
     gender: "Male",
-    perceivedAge: "35",
-    avatarEmoji: "🎙️",
-    baseVoice: "Charon",
-    pacingNote:
-      "Deep, slow, suspenseful cadence (~120–135 WPM). Builds spine-chilling tension with dramatic pauses before crucial revelations.",
-    directorPrompt: `Speaker: Kabir, atmospheric Indian cinematic narrator & dark suspense storyteller.
-Genre: Horror, True Crime, Thriller & Supernatural Folklore.
-
-Vocal Tone & Timbre: Deep, commanding baritone with heavy chest resonance, grave gravelly undertone, and cinematic weight.
-
-Pacing & Rhythm: Deliberate, suspenseful (~125-135 WPM). Elongated dramatic pauses before critical plot twists and revelations. Whispered tension on climax moments.
-
-Energy & Emotion: Brooding, intense, and deeply immersive. Speaks with intimate conviction that draws listeners straight into the darkness.
-
-Language & Multilingual Adaptation:
-- UNIVERSAL MULTILINGUAL CAPABILITY: Effortlessly adapts to the language and script of the transcript (Hindi, English, Hinglish, Bengali, Marathi, or any regional/international language).
-- Pronounces words with native fluency and spine-chilling authenticity in every language.
-- Never sounds artificially accented; adapts natively to the transcript's tongue while retaining his signature dark baritone.
-
-Consistency Lock: Lock deep pitch register and brooding pace throughout the entire audio generation without pitch elevation.`,
-    templates: [
-      {
-        id: "kabir-mystery-forest",
-        title: "🌲 The Unsolved Mystery of Shaitan Khad (Hinglish)",
-        topic: "Supernatural Thriller",
-        text: `Raat ke theek teen baje the. Hawa bilkul shaant thi... par jungle mein ek aisi aahat thi, jo seene mein thandak bhar de.
-
-Har saal barish ke dino mein, us ghumavdar pahadi mod par gaadiyan rukti hain... par log kabhi aage nahi badhte. Kyun? Kyunki wahan par ek purana dak bangla khada hai... jiska darwaza hamesha andar se band rehta hai.`,
-      },
-      {
-        id: "kabir-abandoned-mansion-en",
-        title: "🏚️ The Midnight Watcher of Blackwood Estate (English)",
-        topic: "Psychological Horror",
-        text: `It was exactly three minutes past midnight when the ticking stopped.
-
-The silence that followed was not ordinary quiet—it was suffocating, deliberate, and watching. Footsteps echoed in the corridor above, slow and rhythmic, dragging across floorboards that had been untouched for over forty years.`,
-      },
-    ],
-    isBuiltIn: true,
-  },
-  rahul: {
-    id: "rahul",
-    name: "Rahul Tech",
-    title: "Gadget Guru & Modern Digital Explainer",
-    domain: "Smartphones, AI, Software, Gaming & Tech News",
-    gender: "Male",
-    perceivedAge: "25",
-    avatarEmoji: "⚡",
+    perceivedAge: "26",
+    avatarEmoji: "🦁",
     baseVoice: "Puck",
     pacingNote:
-      "Fast, high-energy YouTube Shorts & Reels cadence (~160–170 WPM). Sharp punches on tech specs, benchmarks, and hot takes.",
-    directorPrompt: `Speaker: Rahul, dynamic Indian tech creator and modern product reviewer.
-Genre: Tech Reviews, Software Guides, AI Tutorials & Viral Shorts.
-
-Vocal Tone & Timbre: Upbeat, youthful, crisp male tenor with crystal-clear high-frequency clarity. Punchy and modern.
-
-Pacing & Rhythm: Rapid, snappy (~160-170 WPM). Fast transitions with minimal dead air, keeping listeners hooked like a top YouTube creator.
-
-Energy & Emotion: High-voltage, authentic enthusiasm. Energetic inflections on specs, performance numbers, and punchlines.
-
-Language & Multilingual Adaptation:
-- UNIVERSAL MULTILINGUAL CAPABILITY: Seamlessly adapts to whatever language or mix the user provides (Hinglish, fluent English, Hindi, or regional languages).
-- Speaks naturally like a modern digital native with effortless flow and correct tech terminology pronunciation.
-
-Consistency Lock: Maintain punchy high-energy pacing and clean articulation throughout every sentence.`,
+      "Fast-exciting pace (~160-165 WPM). Crisp articulation, rapid momentum, and punchy pauses before technical punchlines.",
+    directorPrompt:
+      "Upbeat, enthusiastic 26-year-old Indian male tech explainer with crisp articulation, friendly dost-like energy, fast Shorts pace (~160-165 WPM), and punchy pauses before technical terms.",
     templates: [
       {
-        id: "rahul-ai-chip",
-        title: "⚡ Apple M4 vs Snapdragon X Elite (Hinglish)",
-        topic: "Hardware & Tech",
-        text: `Dosto, agar aap bhi naya laptop lene ka soch rahe ho, toh ruko! Market me chal raha hai sabse bada chip war! Ek taraf hai Apple ka M4 silicon, aur doosri taraf Qualcomm ka Snapdragon X Elite. Aaj bina kisi sponsored bakwaas ke dekhenge actual benchmarks aur battery backup!`,
-      },
-      {
-        id: "rahul-ai-agents-en",
-        title: "🤖 The Era of Autonomous AI Agents (English)",
-        topic: "AI Innovation",
-        text: `Stop scrolling if you write code for a living! The next generation of autonomous AI coding agents just dropped, and it's not just about autocompleting lines anymore. We are talking full repository refactoring, automated bug resolution, and zero-touch testing pipelines in seconds!`,
+        id: "template_sample_leo001",
+        title: "WhatsApp End-to-End Encryption",
+        topic: "Cybersecurity & Privacy",
+        text: `Chalo sixty second me samajhte hain ki End-to-End Encryption kya hota hai. WhatsApp par jab tum message bhejte ho, to kya WhatsApp use padh sakta hai? Jawab hai bilkul nahi. Encryption do keys par chalta hai, Public Key aur Private Key. Ise ek special tijori ki tarah samjho.`,
       },
     ],
     isBuiltIn: true,
   },
-  ananya: {
-    id: "ananya",
-    name: "Ananya Commercial",
-    title: "Premium Brand Voice & Commercial Specialist",
-    domain: "Advertisements, Brand Promos, Product Launches & Luxury",
-    gender: "Female",
-    perceivedAge: "27",
-    avatarEmoji: "✨",
-    baseVoice: "Aoede",
-    pacingNote:
-      "Polished, breezy commercial flow (~145–155 WPM). Warm smile in the voice, persuasive inflections, and elegant rhythm.",
-    directorPrompt: `Speaker: Ananya, premium Indian commercial voiceover artist and brand ambassador.
-Genre: Commercials, Brand Films, Radio Spots, Product Launches & Luxury Ads.
-
-Vocal Tone & Timbre: Breezy, sophisticated, luminous female voice with bright clarity and silky smoothness. Smiles through the audio.
-
-Pacing & Rhythm: Rhythmic, persuasive, and flowing (~145-155 WPM). Subtle lifts on brand benefits and memorable cadence on slogans.
-
-Energy & Emotion: Welcoming, confident, premium, and trustworthy. Creates an instant emotional connection with the listener.
-
-Language & Multilingual Adaptation:
-- UNIVERSAL MULTILINGUAL CAPABILITY: Flawlessly speaks in English, Hindi, Hinglish, or any regional/international language matching the input.
-- Delivers polished, broadcast-grade native diction and emotional persuasion in whatever language is passed.
-
-Consistency Lock: Keep premium commercial shine and confident warmth locked evenly from first hook to final call-to-action.`,
-    templates: [
-      {
-        id: "ananya-luxury-brand",
-        title: "✨ Elevate Your Daily Ritual (English)",
-        topic: "Commercial Brand Spot",
-        text: `True luxury isn't about being noticed. It's about being remembered. Crafted from timeless organic botanicals and backed by dermatological precision, discover skin care that honors your natural glow. Experience the difference today.`,
-      },
-      {
-        id: "ananya-festive-offer",
-        title: "🎉 Shandar Tyohar, Bemisaal Offers (Hinglish)",
-        topic: "Festive Campaign",
-        text: `Is tyohar ke mausam me, apne ghar ko dijiye ek naya aur khoobsurat roop! Payiye flat fifty percent discount latest home decor aur smart appliances par. Sirf is weekend, apne nazdeeki showroom par aaiye ya order kijiye online.`,
-      },
-    ],
-    isBuiltIn: true,
-  },
-  meera: {
-    id: "meera",
-    name: "Meera Dhyan",
-    title: "Mindfulness, Meditation & Inner Peace Guide",
-    domain: "Meditation, Breathwork, Sleep Stories, Spiritual Healing & Yoga",
-    gender: "Female",
-    perceivedAge: "30",
-    avatarEmoji: "🌸",
-    baseVoice: "Zephyr",
-    pacingNote:
-      "Gentle, tranquil, unhurried cadence (~110–120 WPM). Soft breathing pauses that ground the listener into deep calm.",
-    directorPrompt: `Speaker: Meera, compassionate Indian mindfulness guide and meditation narrator.
-Genre: Guided Meditation, Spiritual Reflection, Sleep Stories & Stress Relief.
-
-Vocal Tone & Timbre: Soft, velvety, tranquil female voice with warm airiness and maternal gentleness. Smooth like calm water.
-
-Pacing & Rhythm: Very relaxed, spacious (~110-120 WPM). Generous pauses between thoughts, synchronized with calm breathing cycles.
-
-Energy & Emotion: Serene, peaceful, grounding, and deeply empathetic. Calms the nervous system instantly.
-
-Language & Multilingual Adaptation:
-- UNIVERSAL MULTILINGUAL CAPABILITY: Adapts smoothly to the transcript language (Hindi, English, Sanskrit chants, Marathi, Tamil, etc.).
-- Maintains ethereal peace and soothing native cadence regardless of the spoken tongue.
-
-Consistency Lock: Do not accelerate pace or raise pitch. Maintain deep meditative serenity till the final breath.`,
-    templates: [
-      {
-        id: "meera-stress-relief",
-        title: "🌸 3-Minute Breath & Grounding (Hinglish / Hindi)",
-        topic: "Guided Meditation",
-        text: `Apni aankhon ko dheere se band kar lijiye... Ek gehri saans andar lijiye... aur aahista se bahar chhod dijiye.
-
-Is pal me koi jaldbazi nahi hai... koi bojh nahi hai. Apne kandhon ko dheela chhodiye, aur mehsoos kijiye ki aap bilkul surakshit aur shant hain.`,
-      },
-      {
-        id: "meera-sleep-journey-en",
-        title: "🌙 Peaceful Sleep River Journey (English)",
-        topic: "Sleep Relaxation",
-        text: `Allow your thoughts to drift away like gentle autumn leaves floating down a quiet river under a starlit sky. With every slow breath out, release the tension of the day. You are safe. You are at peace. Rest deeply now.`,
-      },
-    ],
-    isBuiltIn: true,
-  },
-  vikram: {
-    id: "vikram",
-    name: "Vikram Talks",
-    title: "Podcast Host & Thoughtful Conversationalist",
-    domain: "Podcasts, Deep Discussions, Life Philosophy & Interviews",
+  gyan: {
+    id: "gyan",
+    name: "Gyan Short",
+    title: "Energetic Geo-Facts Hype Guru",
+    domain: "Fast & Energetic Map Animation Geo-Facts for Reels/Shorts",
     gender: "Male",
-    perceivedAge: "34",
-    avatarEmoji: "☕",
-    baseVoice: "Fenrir",
+    perceivedAge: "44",
+    avatarEmoji: "🌍",
+    baseVoice: "Orus",
     pacingNote:
-      "Thoughtful, resonant, conversational pace (~140–150 WPM). Natural conversational cadence like two friends sharing coffee.",
-    directorPrompt: `Speaker: Vikram, warm and reflective Indian podcast host and conversational narrator.
-Genre: Long-form Podcasts, Audio Essays, Thoughtful Interviews & Life Philosophy.
-
-Vocal Tone & Timbre: Warm, rich resonant male voice with grounded chest presence and articulate, comfortable depth.
-
-Pacing & Rhythm: Natural, conversational flow (~140-150 WPM). Realistic inflections, organic pauses, and thoughtful contemplation.
-
-Energy & Emotion: Sincere, grounded, curious, and welcoming. Feels like an intimate conversation with a trusted friend.
-
-Language & Multilingual Adaptation:
-- UNIVERSAL MULTILINGUAL CAPABILITY: Effortlessly communicates in Hindi, English, Hinglish, or any regional tongue in the input text.
-- Retains effortless conversational authenticity and native colloquial rhythm in any language.
-
-Consistency Lock: Maintain relaxed, mature warmth without turning into a radio announcer.`,
+      "Fast-exciting pace (~145 WPM) with punchy, rapid-fire delivery and quick hype pauses before big reveals.",
+    directorPrompt:
+      "High-energy, excited 44-year-old Indian male geo-facts narrator with punchy, rapid-fire Shorts delivery (~145-160 WPM), clear emphasis on numbers, and quick dramatic pauses before big reveals.",
     templates: [
       {
-        id: "vikram-slow-living",
-        title: "☕ Why Hustle Culture Fails (Hinglish)",
-        topic: "Podcast Essay",
-        text: `Aapne kabhi notice kiya hai ki hum sab kitni jaldi me hain? Subah uthte hi notification check karna, din bhar deadlines chase karna, aur raat ko thak kar so jana. Lekin sawaal yeh hai: kya hum sach me aage badh rahe hain, ya bas ek race me bhaag rahe hain? Aaj baat karenge the power of slow living par.`,
-      },
-      {
-        id: "vikram-curiosity-en",
-        title: "🎙️ The Quiet Power of Genuine Curiosity (English)",
-        topic: "Thoughtful Dialogue",
-        text: `Most people don't listen to understand—they listen to reply. But when you sit down across from someone with genuine, ego-free curiosity, the entire room transforms. That's where real wisdom begins, not in having all the answers, but in asking better questions.`,
-      },
-    ],
-    isBuiltIn: true,
-  },
-  dev: {
-    id: "dev",
-    name: "Dev Motivation",
-    title: "High-Energy Motivational Speaker & Power Coach",
-    domain: "Motivation, Discipline, Fitness, Entrepreneurship & Keynotes",
-    gender: "Male",
-    perceivedAge: "28",
-    avatarEmoji: "🔥",
-    baseVoice: "Achernar",
-    pacingNote:
-      "High-impact, electric, driving rhythm (~155–165 WPM). Powerful vocal punches on motivational triggers and calls to action.",
-    directorPrompt: `Speaker: Dev, dynamic Indian motivational powerhouse and mindset coach.
-Genre: Motivational Speeches, Gym & Workout Hype, Startup Keynotes & Drive.
-
-Vocal Tone & Timbre: Bold, sharp tenor with electric projection, firm vocal cord closure, and intense conviction.
-
-Pacing & Rhythm: Driving, rhythmic, urgent (~155-165 WPM). Builds crescendo from quiet intensity to explosive motivation.
-
-Energy & Emotion: 10/10 relentless passion, grit, and inspiring drive. Unapologetic hunger and fiery belief.
-
-Language & Multilingual Adaptation:
-- UNIVERSAL MULTILINGUAL CAPABILITY: Delivers thunderous motivation in English, Hindi, Hinglish, or any local dialect.
-- Channels authentic native fire and emotional weight directly matching the transcript's language.
-
-Consistency Lock: Never lose the driving forward momentum and razor-sharp conviction.`,
-    templates: [
-      {
-        id: "dev-wake-up",
-        title: "🔥 Apne Sapno Ke Liye Ladna Sikho (Hinglish)",
-        topic: "High-Energy Drive",
-        text: `Kab tak bahane banaoge? Kal karunga, agle hafte karunga, agle saal karunga... Yeh 'kal' kabhi nahi aata dost! Agar tumhare paas ek sapna hai, toh uski keemat chukane ke liye aaj hi khade ho jao. Mehnat ka koi shortcut nahi hota—utho aur chase karo!`,
-      },
-      {
-        id: "dev-relentless-en",
-        title: "⚡ The Relentless Standard (English)",
-        topic: "Mindset & Execution",
-        text: `Champions are not made in the lights; they are made in the dark hours when nobody is cheering. When fatigue whispers to quit, your discipline must speak louder. Wake up, lock in, and refuse to accept anything less than your absolute best!`,
-      },
-    ],
-    isBuiltIn: true,
-  },
-  priya: {
-    id: "priya",
-    name: "Priya Kathakaar",
-    title: "Audiobook Narrator & Expressive Storyteller",
-    domain: "Audiobooks, Classic Novels, Emotional Drama & Family Stories",
-    gender: "Female",
-    perceivedAge: "29",
-    avatarEmoji: "📖",
-    baseVoice: "Laomedeia",
-    pacingNote:
-      "Melodic, expressive, theatrical narrative cadence (~135–145 WPM). Brings characters to life with rich emotional color.",
-    directorPrompt: `Speaker: Priya, expressive Indian audiobook narrator and dramatic storyteller.
-Genre: Literary Fiction, Emotional Biographies, Romantic Drama & Audiobooks.
-
-Vocal Tone & Timbre: Lyrical, textured, expressive female voice with rich vocal color, subtle vibrato, and emotional versatility.
-
-Pacing & Rhythm: Expressive and melodic (~135-145 WPM). Slows down for poignant sorrow, quickens for joyful wonder.
-
-Energy & Emotion: Deeply empathetic, colorful, and engaging. Transports the listener into the hearts of the characters.
-
-Language & Multilingual Adaptation:
-- UNIVERSAL MULTILINGUAL CAPABILITY: Reads audiobooks and literature seamlessly in Hindi, English, Urdu, Bengali, Marathi, or any world language.
-- Pronounces literary phrases with profound native grace and artistic depth.
-
-Consistency Lock: Keep character voice distinction and poetic narrative beauty steady throughout chapters.`,
-    templates: [
-      {
-        id: "priya-old-letter",
-        title: "✉️ Purani Kitaab Aur Woh Aakhri Khat (Hinglish)",
-        topic: "Emotional Narrative",
-        text: `Barsat ki ek thandi dopahar ko, library ki purani almari se ek kitaab gir padi. Uske peele pad chuke panno ke darmiyan ek khat chhupa hua tha... ek aisi dastan, jise waqt ne bhula diya tha, lekin shabdon ne hamesha ke liye zinda rakha tha.`,
-      },
-      {
-        id: "priya-forgotten-station-en",
-        title: "🚂 The Midnight Train to Nowhere (English)",
-        topic: "Literary Drama",
-        text: `The mist hung heavy over the forgotten platform as the distant whistle pierced the damp night air. In her trembling hands, Maya held the brass key she had guarded for three decades—the only surviving key to her grandfather's lost clockwork workshop.`,
-      },
-    ],
-    isBuiltIn: true,
-  },
-  aarav: {
-    id: "aarav",
-    name: "Aarav Broadcast",
-    title: "News Anchor & Corporate Intelligence Voice",
-    domain: "Daily News, Business Reports, Financial Analysis & Whitepapers",
-    gender: "Male",
-    perceivedAge: "32",
-    avatarEmoji: "💼",
-    baseVoice: "Enceladus",
-    pacingNote:
-      "Crisp, measured, authoritative broadcast pace (~150 WPM). Flawless neutral articulation with professional journalistic clarity.",
-    directorPrompt: `Speaker: Aarav, authoritative Indian news anchor and corporate intelligence presenter.
-Genre: Prime-time News, Financial Briefs, Annual Reports & Executive Presentations.
-
-Vocal Tone & Timbre: Crisp, clean, bold executive baritone with flawless diction, neutral articulation, and sharp clarity.
-
-Pacing & Rhythm: Measured, balanced, authoritative (~150 WPM). Steady cadences that deliver complex data clearly.
-
-Energy & Emotion: Composed, objective, highly credible, and professional. Demands attention through composure.
-
-Language & Multilingual Adaptation:
-- UNIVERSAL MULTILINGUAL CAPABILITY: Broadcasts cleanly in English, Hindi, and multilingual corporate briefings.
-- Speaks with pristine international/native journalistic neutrality without exaggerated inflections.
-
-Consistency Lock: Maintain executive credibility and impeccable clarity from the headline to sign-off.`,
-    templates: [
-      {
-        id: "aarav-market-update",
-        title: "📈 Global Markets & Tech Sector Surge (English)",
-        topic: "Business Brief",
-        text: `Good morning. Asian markets opened higher this session as semiconductor stocks spearheaded an international rally following stronger-than-expected cloud earnings. Meanwhile, institutional investors are closely monitoring the central bank's upcoming interest rate guidance.`,
-      },
-      {
-        id: "aarav-fintech-report",
-        title: "💼 Digital Banking Ka Naya Daur (Hinglish)",
-        topic: "Financial Analysis",
-        text: `Namaskar. Desh ke digital payments ecosystem ne pichhle maah ek naya record qayam kiya hai. Tier-2 aur Tier-3 shahron me micro-transactions ki tezi se fintech startups ka valuation do guna ho gaya hai. Aaiye dekhte hain is growth ke mukhya factors.`,
+        id: "template_smallestcountries1792800000000",
+        title: "Duniya Ke Sabse Chhote Desh",
+        topic: "Geography Facts",
+        text: `Duniya ka sabse chhota desh kaunsa hai? Vatican City, sirf 0.44 square kilometre! Doosre number pe Monaco, jise aap paidal ek ghante mein ghoom sakte ho. Aur teesre number pe Nauru, bas 21 square kilometre ka poora desh! Agla fact miss mat karna, follow kar lo!`,
       },
     ],
     isBuiltIn: true,
@@ -634,7 +322,8 @@ Consistency Lock: Maintain executive credibility and impeccable clarity from the
 };
 
 export const DEFAULT_PERSONA_ID = "arya";
-const PERSONAS_STORAGE_KEY = "audio_studio_personas_v3";
+const PERSONAS_STORAGE_KEY = "audio_studio_personas_v4";
+const PROMPT38_MIGRATION_KEY = "voicescribe.prompt38Migrated.v1";
 
 export function loadPersonas(): Record<string, PersonaConfig> {
   if (typeof window === "undefined") {
@@ -642,24 +331,12 @@ export function loadPersonas(): Record<string, PersonaConfig> {
   }
 
   try {
-    let raw = localStorage.getItem(PERSONAS_STORAGE_KEY);
-    // Backward compatibility: migrate existing v2 personas and merge with fresh v3 built-in presets
+    const raw = localStorage.getItem(PERSONAS_STORAGE_KEY);
     if (!raw) {
-      const v2Raw = localStorage.getItem("audio_studio_personas_v2");
-      if (v2Raw) {
-        try {
-          const v2Parsed = JSON.parse(v2Raw);
-          const migrated: Record<string, PersonaConfig> = { ...DEFAULT_PERSONAS };
-          for (const [id, persona] of Object.entries(v2Parsed)) {
-            // Keep user-created custom personas
-            if (!DEFAULT_PERSONAS[id]) {
-              migrated[id] = persona as PersonaConfig;
-            }
-          }
-          savePersonas(migrated);
-          return migrated;
-        } catch {}
-      }
+      // Clear legacy persona keys so old voices do not linger
+      localStorage.removeItem("audio_studio_personas_v2");
+      localStorage.removeItem("audio_studio_personas_v3");
+      localStorage.setItem(PROMPT38_MIGRATION_KEY, "1");
       savePersonas(DEFAULT_PERSONAS);
       return DEFAULT_PERSONAS;
     }
@@ -670,13 +347,28 @@ export function loadPersonas(): Record<string, PersonaConfig> {
       return DEFAULT_PERSONAS;
     }
 
-    // Always ensure all latest built-in DEFAULT_PERSONAS are up-to-date while preserving user custom personas
+    // Preserve saved customizations (including designed custom voice IDs) while keeping defaults present
     const merged: Record<string, PersonaConfig> = { ...DEFAULT_PERSONAS };
     for (const [id, persona] of Object.entries(parsed)) {
-      if (!DEFAULT_PERSONAS[id]) {
+      if (persona && typeof persona === "object") {
         merged[id] = persona as PersonaConfig;
       }
     }
+
+    // One-time upgrade: align built-in defaults' directorPrompt with Gemini 3.8 speechMetadata.style
+    if (!localStorage.getItem(PROMPT38_MIGRATION_KEY)) {
+      for (const [defId, defPersona] of Object.entries(DEFAULT_PERSONAS)) {
+        if (merged[defId]) {
+          merged[defId] = {
+            ...merged[defId],
+            directorPrompt: defPersona.directorPrompt,
+          };
+        }
+      }
+      localStorage.setItem(PROMPT38_MIGRATION_KEY, "1");
+      savePersonas(merged);
+    }
+
     return merged;
   } catch (err) {
     console.error("Failed to load personas:", err);
@@ -760,7 +452,16 @@ function coercePersona(id: string, p: unknown): PersonaConfig | null {
   if (typeof o.id !== "string" || typeof o.name !== "string" || typeof o.baseVoice !== "string") {
     return null;
   }
-  const voiceId = VALID_VOICE_IDS.has(o.baseVoice) ? o.baseVoice : "Kore";
+  const trimmedVoice = o.baseVoice.trim();
+  const isCustomVoiceId =
+    trimmedVoice.startsWith("voice_") ||
+    trimmedVoice.startsWith("voices/") ||
+    trimmedVoice.length > 0;
+  const voiceId = VALID_VOICE_IDS.has(trimmedVoice)
+    ? trimmedVoice
+    : isCustomVoiceId
+    ? trimmedVoice
+    : "Kore";
   const voiceInfo = GEMINI_VOICES.find((v) => v.id === voiceId);
   const gender = o.gender === "Male" || o.gender === "Female" ? o.gender : voiceInfo?.gender || "Female";
   const templates = Array.isArray(o.templates)
@@ -824,4 +525,62 @@ export function parsePersonaMap(jsonStr: string): Record<string, PersonaConfig> 
     console.error("Invalid persona JSON import:", err);
     return null;
   }
+}
+
+export interface DesignedVoiceRecord {
+  voiceId: string;
+  displayName: string;
+  model: string;
+  languageCode: string;
+  prompt: string;
+  sampleAudioDataUrl?: string | null;
+  createdAt: number;
+}
+
+const DESIGNED_VOICES_KEY = "voicescribe.designedVoices.v1";
+
+export function loadDesignedVoices(): DesignedVoiceRecord[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(DESIGNED_VOICES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveDesignedVoice(record: DesignedVoiceRecord): DesignedVoiceRecord[] {
+  const existing = loadDesignedVoices().filter((v) => v.voiceId !== record.voiceId);
+  const next = [record, ...existing].slice(0, 30);
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(DESIGNED_VOICES_KEY, JSON.stringify(next));
+    } catch {
+      // If localStorage quota is tight because of sampleAudioDataUrl, strip old audio clips
+      const slim = next.map((v, idx) =>
+        idx === 0 ? v : { ...v, sampleAudioDataUrl: null }
+      );
+      try {
+        window.localStorage.setItem(DESIGNED_VOICES_KEY, JSON.stringify(slim));
+      } catch {
+        const noAudio = next.map((v) => ({ ...v, sampleAudioDataUrl: null }));
+        window.localStorage.setItem(DESIGNED_VOICES_KEY, JSON.stringify(noAudio));
+      }
+    }
+  }
+  return next;
+}
+
+export function deleteDesignedVoice(voiceId: string): DesignedVoiceRecord[] {
+  const next = loadDesignedVoices().filter((v) => v.voiceId !== voiceId);
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(DESIGNED_VOICES_KEY, JSON.stringify(next));
+    } catch {
+      /* ignore */
+    }
+  }
+  return next;
 }

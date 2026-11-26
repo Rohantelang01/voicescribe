@@ -32,9 +32,36 @@ const SRT_STORE = "srt_stack";
 export const MAX_AUDIO_LIMIT = 20;
 export const MAX_SRT_LIMIT = 20;
 
+import { sanitizeFileBaseName, resetSequenceNumber } from "@/lib/file-naming";
+import {
+  deleteAudioFromStorage,
+  clearAllStudioAudioTracks,
+} from "@/lib/tts-audio-store";
+import { clearPipelineAudioFiles } from "@/lib/pipeline-persist";
+
 function notifyVaultUpdate() {
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("vault-storage-updated"));
+  }
+}
+
+function notifyVaultRename(kind: "audio" | "srt", id: string, name: string) {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent("vault-item-renamed", { detail: { kind, id, name } })
+    );
+  }
+}
+
+function notifyVaultAudioDeleted(detail: { all: boolean; id?: string }) {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("vault-audio-deleted", { detail }));
+  }
+}
+
+function notifyVaultSrtDeleted(detail: { all: boolean; id?: string }) {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("vault-srt-deleted", { detail }));
   }
 }
 
@@ -200,17 +227,31 @@ export async function getLatestAudioByTab(
   return match || null;
 }
 
-export async function deleteAudioFromQueue(id: string): Promise<void> {
+export async function renameAudioInQueue(
+  id: string,
+  newName: string
+): Promise<StoredAudioItem | null> {
+  const cleanName = sanitizeFileBaseName(newName);
   const db = await openDB();
-  if (!db.objectStoreNames.contains(AUDIO_STORE)) return;
-  return await new Promise<void>((resolve, reject) => {
+  if (!db.objectStoreNames.contains(AUDIO_STORE)) return null;
+  return await new Promise<StoredAudioItem | null>((resolve, reject) => {
     try {
       const tx = db.transaction(AUDIO_STORE, "readwrite");
       const store = tx.objectStore(AUDIO_STORE);
-      store.delete(id);
+      const getReq = store.get(id);
+      let updated: StoredAudioItem | null = null;
+      getReq.onsuccess = () => {
+        const existing = getReq.result as StoredAudioItem | undefined;
+        if (!existing) return;
+        updated = { ...existing, name: cleanName };
+        store.put(updated);
+      };
       tx.oncomplete = () => {
-        notifyVaultUpdate();
-        resolve();
+        if (updated) {
+          notifyVaultUpdate();
+          notifyVaultRename("audio", id, cleanName);
+        }
+        resolve(updated);
       };
       tx.onerror = () => reject(tx.error);
     } catch (err) {
@@ -219,23 +260,48 @@ export async function deleteAudioFromQueue(id: string): Promise<void> {
   });
 }
 
+export async function deleteAudioFromQueue(id: string): Promise<void> {
+  const db = await openDB();
+  if (db.objectStoreNames.contains(AUDIO_STORE)) {
+    await new Promise<void>((resolve, reject) => {
+      try {
+        const tx = db.transaction(AUDIO_STORE, "readwrite");
+        const store = tx.objectStore(AUDIO_STORE);
+        store.delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
+  await deleteAudioFromStorage(id);
+  notifyVaultUpdate();
+  notifyVaultAudioDeleted({ all: false, id });
+}
+
 export async function clearAudioQueue(): Promise<void> {
   const db = await openDB();
-  if (!db.objectStoreNames.contains(AUDIO_STORE)) return;
-  return await new Promise<void>((resolve, reject) => {
-    try {
-      const tx = db.transaction(AUDIO_STORE, "readwrite");
-      const store = tx.objectStore(AUDIO_STORE);
-      store.clear();
-      tx.oncomplete = () => {
-        notifyVaultUpdate();
-        resolve();
-      };
-      tx.onerror = () => reject(tx.error);
-    } catch (err) {
-      reject(err);
-    }
-  });
+  if (db.objectStoreNames.contains(AUDIO_STORE)) {
+    await new Promise<void>((resolve, reject) => {
+      try {
+        const tx = db.transaction(AUDIO_STORE, "readwrite");
+        const store = tx.objectStore(AUDIO_STORE);
+        store.clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
+  await Promise.allSettled([
+    clearAllStudioAudioTracks(),
+    clearPipelineAudioFiles(),
+  ]);
+  resetSequenceNumber("audio");
+  notifyVaultUpdate();
+  notifyVaultAudioDeleted({ all: true });
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -337,6 +403,39 @@ export async function getSrtQueue(): Promise<StoredSrtItem[]> {
   }
 }
 
+export async function renameSrtInQueue(
+  id: string,
+  newName: string
+): Promise<StoredSrtItem | null> {
+  const cleanName = sanitizeFileBaseName(newName);
+  const db = await openDB();
+  if (!db.objectStoreNames.contains(SRT_STORE)) return null;
+  return await new Promise<StoredSrtItem | null>((resolve, reject) => {
+    try {
+      const tx = db.transaction(SRT_STORE, "readwrite");
+      const store = tx.objectStore(SRT_STORE);
+      const getReq = store.get(id);
+      let updated: StoredSrtItem | null = null;
+      getReq.onsuccess = () => {
+        const existing = getReq.result as StoredSrtItem | undefined;
+        if (!existing) return;
+        updated = { ...existing, name: cleanName, filename: `${cleanName}.srt` };
+        store.put(updated);
+      };
+      tx.oncomplete = () => {
+        if (updated) {
+          notifyVaultUpdate();
+          notifyVaultRename("srt", id, cleanName);
+        }
+        resolve(updated);
+      };
+      tx.onerror = () => reject(tx.error);
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
+
 export async function deleteSrtFromQueue(id: string): Promise<void> {
   const db = await openDB();
   if (!db.objectStoreNames.contains(SRT_STORE)) return;
@@ -347,6 +446,7 @@ export async function deleteSrtFromQueue(id: string): Promise<void> {
       store.delete(id);
       tx.oncomplete = () => {
         notifyVaultUpdate();
+        notifyVaultSrtDeleted({ all: false, id });
         resolve();
       };
       tx.onerror = () => reject(tx.error);
@@ -365,7 +465,9 @@ export async function clearSrtQueue(): Promise<void> {
       const store = tx.objectStore(SRT_STORE);
       store.clear();
       tx.oncomplete = () => {
+        resetSequenceNumber("srt");
         notifyVaultUpdate();
+        notifyVaultSrtDeleted({ all: true });
         resolve();
       };
       tx.onerror = () => reject(tx.error);

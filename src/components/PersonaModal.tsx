@@ -16,11 +16,19 @@ import {
   Check,
   Bot,
   Clipboard,
+  Wand2,
+  ListMusic,
+  Loader2,
+  AlertCircle,
 } from "lucide-react";
 import {
   PersonaConfig,
   GEMINI_VOICES,
   DEFAULT_PERSONAS,
+  DesignedVoiceRecord,
+  loadDesignedVoices,
+  saveDesignedVoice,
+  deleteDesignedVoice,
   saveSinglePersona,
   deletePersona,
   exportPersonasToJson,
@@ -31,6 +39,7 @@ import {
   PERSONA_BUILDER_PROMPT,
   PERSONA_BUILDER_PROMPT_FILENAME,
 } from "@/lib/persona-builder-prompt";
+import { GEMINI_TEXT_MODELS, GROQ_TEXT_MODELS } from "@/lib/gemini-text-models";
 import type { TTSPoolState } from "@/lib/tts-projects";
 
 interface PersonaModalProps {
@@ -60,16 +69,251 @@ export default function PersonaModal({
   const [showAiGen, setShowAiGen] = useState(false);
   const [aiDesc, setAiDesc] = useState("");
   const [aiProvider, setAiProvider] = useState<"groq" | "gemini">("groq");
+  const [aiGroqModel, setAiGroqModel] = useState<string>(GROQ_TEXT_MODELS[0].id);
+  const [aiGeminiModel, setAiGeminiModel] = useState<string>("gemini-3.1-flash-lite");
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [showPasteModal, setShowPasteModal] = useState(false);
   const [pastedJsonText, setPastedJsonText] = useState("");
   const [pasteJsonError, setPasteJsonError] = useState<string | null>(null);
 
+  // Voice Design (Gemini 3.8 Voices API) state
+  const [showVoiceDesign, setShowVoiceDesign] = useState(false);
+  const [vdProjectId, setVdProjectId] = useState(poolState.activeProjectId);
+  const [vdModel, setVdModel] = useState<"gemini-3.8-flash-tts" | "gemini-3.8-flash-lite-tts">("gemini-3.8-flash-tts");
+  const [vdDisplayName, setVdDisplayName] = useState("");
+  const [vdLanguage, setVdLanguage] = useState("hi-IN");
+  const [vdPrompt, setVdPrompt] = useState("");
+  const [vdLoading, setVdLoading] = useState(false);
+  const [vdError, setVdError] = useState<string | null>(null);
+  const [vdResult, setVdResult] = useState<{
+    voiceId: string;
+    displayName: string;
+    sampleAudioDataUrl: string | null;
+    durationSeconds: number;
+  } | null>(null);
+  const [vdSampleText, setVdSampleText] = useState(
+    "Namaste dosto! Aaj hum ek naya video shuru karte hain."
+  );
+  const [vdTestingSample, setVdTestingSample] = useState(false);
+  const [vdTestAudioUrl, setVdTestAudioUrl] = useState<string | null>(null);
+  const [vdSavedNotice, setVdSavedNotice] = useState<string | null>(null);
+  const [savedDesignedVoices, setSavedDesignedVoices] = useState<DesignedVoiceRecord[]>([]);
+  const [vdListLoading, setVdListLoading] = useState(false);
+  const [vdLibraryVoices, setVdLibraryVoices] = useState<
+    Array<{ id: string; displayName: string; type: string; languageCode: string; gender: string; isCustom?: boolean }>
+  >([]);
+
   useEffect(() => {
+    if (!isOpen) return;
     setFormData(currentPersona);
     setIsEditingExisting(!!allPersonas[currentPersona.id]);
-  }, [currentPersona, allPersonas, isOpen]);
+    setVdProjectId(poolState.activeProjectId);
+    setVdDisplayName(currentPersona.name || "Custom Voice");
+    setSavedDesignedVoices(loadDesignedVoices());
+    setVdError(null);
+    setVdSavedNotice(null);
+  }, [currentPersona, allPersonas, isOpen, poolState.activeProjectId]);
+
+  const buildDefaultVoiceDesignPrompt = () => {
+    const parts = [
+      formData.perceivedAge ? `${formData.perceivedAge}-year-old` : "",
+      formData.gender.toLowerCase(),
+      formData.title || "narrator",
+      formData.pacingNote ? `with ${formData.pacingNote}` : "",
+    ].filter(Boolean);
+    setVdPrompt(parts.join(" "));
+  };
+
+  const getSelectedVdApiKey = () => {
+    const proj =
+      poolState.projects.find((p) => p.id === vdProjectId) || poolState.projects[0];
+    return proj?.apiKey?.trim() || "";
+  };
+
+  const handleDesignVoice = async () => {
+    const apiKey = getSelectedVdApiKey();
+    if (!apiKey) {
+      setVdError("No Gemini API key found for the selected project. Open API Keys first.");
+      return;
+    }
+    if (!vdPrompt.trim()) {
+      setVdError("Please enter a Voice Description prompt (age, tone, accent, style).");
+      return;
+    }
+    setVdLoading(true);
+    setVdError(null);
+    setVdResult(null);
+    setVdTestAudioUrl(null);
+    setVdSavedNotice(null);
+    try {
+      const res = await fetch("/api/design-voice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "design",
+          apiKey,
+          model: vdModel,
+          displayName: vdDisplayName.trim() || formData.name || "Custom Voice",
+          languageCode: vdLanguage,
+          prompt: vdPrompt.trim(),
+          store: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(
+          `[${res.status}] ${data.error || "Voice Design API failed"}`
+        );
+      }
+      const nextResult = {
+        voiceId: data.voiceId,
+        displayName: data.displayName,
+        sampleAudioDataUrl: data.sampleAudioDataUrl,
+        durationSeconds: data.durationSeconds || 0,
+      };
+      setVdResult(nextResult);
+
+      // Auto-persist in localStorage immediately so the designed voice never disappears
+      const updatedList = saveDesignedVoice({
+        voiceId: data.voiceId,
+        displayName: data.displayName,
+        model: vdModel,
+        languageCode: vdLanguage,
+        prompt: vdPrompt.trim(),
+        sampleAudioDataUrl: data.sampleAudioDataUrl,
+        createdAt: Date.now(),
+      });
+      setSavedDesignedVoices(updatedList);
+      setVdSavedNotice("Auto-saved to My Designed Voices!");
+    } catch (err: any) {
+      setVdError(err.message || "Voice Design request failed");
+    } finally {
+      setVdLoading(false);
+    }
+  };
+
+  const handleTestDesignedVoiceSample = async (voiceId: string) => {
+    const apiKey = getSelectedVdApiKey();
+    if (!apiKey) {
+      setVdError("No Gemini API key found for the selected project.");
+      return;
+    }
+    if (!vdSampleText.trim()) return;
+    setVdTestingSample(true);
+    setVdError(null);
+    try {
+      const res = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: vdSampleText.trim(),
+          voiceName: voiceId,
+          model: vdModel,
+          apiKey,
+          directorPrompt: vdPrompt.trim() || formData.directorPrompt,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to generate Hindi/Hinglish test sample");
+      }
+      setVdTestAudioUrl(data.audioDataUrl);
+    } catch (err: any) {
+      setVdError(err.message || "Failed to test designed voice");
+    } finally {
+      setVdTestingSample(false);
+    }
+  };
+
+  const handleApplyAndSaveToCurrent = (voiceId: string) => {
+    const updatedPersona: PersonaConfig = { ...formData, baseVoice: voiceId };
+    setFormData(updatedPersona);
+    const updatedAll = saveSinglePersona(updatedPersona);
+    onPersonasChange(updatedAll, updatedPersona.id);
+    setVdSavedNotice(`Saved & applied "${voiceId}" to ${updatedPersona.name}!`);
+  };
+
+  const handleSaveAsNewCharacter = (voiceId: string, displayName: string, promptText?: string) => {
+    const cleanName = (displayName || "Designed Voice").trim();
+    const newId = `persona_${Date.now()}`;
+    const newPersona: PersonaConfig = {
+      id: newId,
+      name: cleanName,
+      title: "Custom Designed Voice",
+      domain: formData.domain || "Shorts & Reels",
+      gender: formData.gender || "Female",
+      perceivedAge: formData.perceivedAge || "25",
+      avatarEmoji: "🎨",
+      baseVoice: voiceId,
+      pacingNote: formData.pacingNote || "Natural Shorts pace (~155 WPM).",
+      directorPrompt: promptText || formData.directorPrompt || `Speaker: ${cleanName}`,
+      templates: [
+        {
+          id: `template_${Date.now()}`,
+          title: `${cleanName} Sample`,
+          topic: "Shorts",
+          text: vdSampleText.trim() || "Namaste dosto! Aaj hum ek naya video shuru karte hain.",
+        },
+      ],
+      isBuiltIn: false,
+    };
+    const updatedAll = saveSinglePersona(newPersona);
+    onPersonasChange(updatedAll, newPersona.id);
+    setFormData(newPersona);
+    setIsEditingExisting(true);
+    setVdSavedNotice(`Created & selected new character "${cleanName}"!`);
+  };
+
+  const handleListApiVoices = async () => {
+    const apiKey = getSelectedVdApiKey();
+    if (!apiKey) {
+      setVdError("No Gemini API key found for the selected project. Open API Keys first.");
+      return;
+    }
+    setVdListLoading(true);
+    setVdError(null);
+    try {
+      const res = await fetch("/api/design-voice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "list", apiKey }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(`[${res.status}] ${data.error || "Failed to list voices"}`);
+      }
+      const list = (data.voices || []) as Array<{
+        id: string;
+        displayName: string;
+        type: string;
+        languageCode: string;
+        gender: string;
+        isCustom?: boolean;
+      }>;
+      setVdLibraryVoices(list);
+      // Also sync any custom voices returned from Google API into local Saved Designed Voices
+      let nextSaved = loadDesignedVoices();
+      for (const lv of list) {
+        if (lv.isCustom && lv.id && !nextSaved.some((s) => s.voiceId === lv.id)) {
+          nextSaved = saveDesignedVoice({
+            voiceId: lv.id,
+            displayName: lv.displayName || lv.id,
+            model: vdModel,
+            languageCode: lv.languageCode || "hi-IN",
+            prompt: "",
+            sampleAudioDataUrl: null,
+            createdAt: Date.now(),
+          });
+        }
+      }
+      setSavedDesignedVoices(nextSaved);
+    } catch (err: any) {
+      setVdError(err.message || "Failed to fetch Extended Voices");
+    } finally {
+      setVdListLoading(false);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -231,6 +475,7 @@ Pacing: Steady flowing pace (~145 WPM). Natural brief pauses at commas and full 
         body: JSON.stringify({
           description: aiDesc.trim(),
           provider: hasGroq ? aiProvider : "gemini",
+          model: (hasGroq ? aiProvider : "gemini") === "gemini" ? aiGeminiModel : aiGroqModel,
           groqApiKey: poolState.groqApiKey || "",
           geminiApiKey: activeProj?.apiKey || "",
         }),
@@ -361,9 +606,34 @@ Pacing: Steady flowing pace (~145 WPM). Natural brief pauses at commas and full 
                     onChange={(e) => setAiProvider(e.target.value as "groq" | "gemini")}
                     className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-medium text-slate-700 focus:outline-none cursor-pointer"
                   >
-                    <option value="groq">Groq GPT-OSS (fast)</option>
-                    <option value="gemini">Gemini Flash-Lite</option>
+                    <option value="groq">Groq Free Tier (30 RPM • 1K RPD)</option>
+                    <option value="gemini">Gemini / Gemma Free Tier</option>
                   </select>
+                  {aiProvider === "groq" ? (
+                    <select
+                      value={aiGroqModel}
+                      onChange={(e) => setAiGroqModel(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-medium text-slate-700 focus:outline-none cursor-pointer max-w-[280px]"
+                    >
+                      {GROQ_TEXT_MODELS.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.label}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <select
+                      value={aiGeminiModel}
+                      onChange={(e) => setAiGeminiModel(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-medium text-slate-700 focus:outline-none cursor-pointer max-w-[280px]"
+                    >
+                      {GEMINI_TEXT_MODELS.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                   <button
                     type="button"
                     onClick={handleAiGenerate}
@@ -450,17 +720,386 @@ Pacing: Steady flowing pace (~145 WPM). Natural brief pauses at commas and full 
             </div>
           </div>
 
-          {/* Base Voice Selection (7 Gemini Voices) */}
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
-            <div className="flex items-center justify-between">
+          {/* Base Voice Selection (30 Prebuilt + Custom Voice Design) */}
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-semibold text-slate-900">
                 <Volume2 className="w-4 h-4 text-amber-600" />
                 <span>Base Google Gemini TTS Voice</span>
               </div>
-              <span className="text-[11px] text-slate-500">
-                Selected: <strong className="text-amber-700">{formData.baseVoice}</strong>
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] text-slate-500">
+                  Selected: <strong className="text-amber-700 font-mono">{formData.baseVoice}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !showVoiceDesign;
+                    setShowVoiceDesign(next);
+                    if (next && !vdPrompt.trim()) buildDefaultVoiceDesignPrompt();
+                  }}
+                  className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                    showVoiceDesign
+                      ? "bg-amber-500 text-slate-950 border-amber-600"
+                      : "bg-white hover:bg-amber-50 text-amber-800 border-amber-300"
+                  }`}
+                >
+                  <Wand2 className="w-3 h-3" />
+                  <span>Voice Design (3.8 API)</span>
+                </button>
+              </div>
             </div>
+
+            {!GEMINI_VOICES.some((v) => v.id === formData.baseVoice) && (
+              <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-300 flex items-center justify-between gap-2 text-[11px]">
+                <span className="text-emerald-900 font-medium">
+                  🎨 Custom / Designed Voice Active:{" "}
+                  <strong className="font-mono">{formData.baseVoice}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setFormData({ ...formData, baseVoice: "Kore" })}
+                  className="text-emerald-800 hover:underline font-semibold cursor-pointer shrink-0"
+                >
+                  Reset to Kore
+                </button>
+              </div>
+            )}
+
+            {showVoiceDesign && (
+              <div className="p-3.5 rounded-xl bg-white border border-amber-300 space-y-3 shadow-2xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                      <Wand2 className="w-3.5 h-3.5 text-amber-600" />
+                      <span>Design a Brand-New Voice (Gemini 3.8 Voices API)</span>
+                    </h4>
+                    <p className="text-[10.5px] text-slate-500 mt-0.5">
+                      Calls <code className="font-mono text-slate-700">POST /v1beta/voices</code> (<code className="font-mono">VOICE_TYPE_PROMPTED</code>) to generate a custom voice ID &amp; sample audio.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={buildDefaultVoiceDesignPrompt}
+                    className="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10.5px] font-semibold cursor-pointer"
+                  >
+                    Fill from Character
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                  <div>
+                    <label className="block text-[10.5px] text-slate-600 font-semibold mb-1">
+                      API Key Project
+                    </label>
+                    <select
+                      value={vdProjectId}
+                      onChange={(e) => setVdProjectId(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-300 text-[11px] text-slate-800"
+                    >
+                      {poolState.projects.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} {p.apiKey.trim() ? "✓" : "(No Key)"}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10.5px] text-slate-600 font-semibold mb-1">
+                      Voice Design Model
+                    </label>
+                    <select
+                      value={vdModel}
+                      onChange={(e) => setVdModel(e.target.value as any)}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-300 text-[11px] text-slate-800"
+                    >
+                      <option value="gemini-3.8-flash-tts">gemini-3.8-flash-tts</option>
+                      <option value="gemini-3.8-flash-lite-tts">gemini-3.8-flash-lite-tts</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10.5px] text-slate-600 font-semibold mb-1">
+                      Display Name
+                    </label>
+                    <input
+                      type="text"
+                      value={vdDisplayName}
+                      onChange={(e) => setVdDisplayName(e.target.value)}
+                      placeholder="e.g. Arya Custom"
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-300 text-[11px] text-slate-800"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10.5px] text-slate-600 font-semibold mb-1">
+                      Language Code
+                    </label>
+                    <select
+                      value={vdLanguage}
+                      onChange={(e) => setVdLanguage(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-300 text-[11px] text-slate-800"
+                    >
+                      <option value="hi-IN">hi-IN (Hindi / Hinglish)</option>
+                      <option value="en-IN">en-IN (Indian English)</option>
+                      <option value="en-US">en-US (US English)</option>
+                      <option value="en-GB">en-GB (UK English)</option>
+                      <option value="mr-IN">mr-IN (Marathi)</option>
+                      <option value="bn-IN">bn-IN (Bengali)</option>
+                      <option value="ta-IN">ta-IN (Tamil)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10.5px] text-slate-600 font-semibold mb-1">
+                    Voice Description Prompt (Age, Timbre, Pitch, Accent, Delivery)
+                  </label>
+                  <textarea
+                    value={vdPrompt}
+                    onChange={(e) => setVdPrompt(e.target.value)}
+                    rows={3}
+                    placeholder="e.g. A 23-year-old warm, curious Indian female history storyteller with rich chest resonance, crisp articulation, and energetic Shorts pacing."
+                    className="w-full p-2.5 rounded-lg bg-slate-50 border border-slate-300 text-[11px] text-slate-800 focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleDesignVoice}
+                    disabled={vdLoading}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-bold text-[11px] cursor-pointer shadow-2xs"
+                  >
+                    {vdLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                    <span>{vdLoading ? "Designing Voice..." : "Design Voice via API"}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleListApiVoices}
+                    disabled={vdListLoading}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-50 text-slate-800 font-semibold text-[11px] border border-slate-300 cursor-pointer"
+                  >
+                    {vdListLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ListMusic className="w-3.5 h-3.5 text-slate-600" />}
+                    <span>{vdListLoading ? "Fetching..." : "List API / Extended Voices"}</span>
+                  </button>
+
+                  {!getSelectedVdApiKey() && (
+                    <button
+                      type="button"
+                      onClick={onOpenKeys}
+                      className="text-[11px] text-amber-700 hover:underline font-semibold cursor-pointer ml-auto"
+                    >
+                      + Add API Key
+                    </button>
+                  )}
+                </div>
+
+                {vdError && (
+                  <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-[11px] flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <div className="min-w-0 break-words">
+                      <span className="font-bold">API Response:</span> {vdError}
+                    </div>
+                  </div>
+                )}
+
+                {vdSavedNotice && (
+                  <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold flex items-center gap-1.5">
+                    <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span>{vdSavedNotice}</span>
+                  </div>
+                )}
+
+                {vdResult && (
+                  <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-300 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-[11px] text-emerald-900">
+                        <span className="font-bold">✅ Designed Voice Created &amp; Saved:</span>{" "}
+                        <code className="font-mono bg-white px-1.5 py-0.5 rounded border border-emerald-200">
+                          {vdResult.voiceId}
+                        </code>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleApplyAndSaveToCurrent(vdResult.voiceId)}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] cursor-pointer"
+                        >
+                          Save &amp; Apply to {formData.name || "Character"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleSaveAsNewCharacter(vdResult.voiceId, vdResult.displayName, vdPrompt)
+                          }
+                          className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] cursor-pointer"
+                        >
+                          + Save as New Character
+                        </button>
+                      </div>
+                    </div>
+
+                    {vdResult.sampleAudioDataUrl && (
+                      <div className="space-y-1">
+                        <div className="text-[10px] text-emerald-800 font-semibold">
+                          Google Default Audition Clip (English):
+                        </div>
+                        <audio
+                          controls
+                          src={vdResult.sampleAudioDataUrl}
+                          className="w-full h-8"
+                        />
+                      </div>
+                    )}
+
+                    {/* Hindi / Hinglish Live Preview for the Designed Voice */}
+                    <div className="pt-2 border-t border-emerald-200/80 space-y-1.5">
+                      <div className="text-[10.5px] font-semibold text-emerald-950">
+                        Test This Voice in Hindi / Hinglish (via {vdModel}):
+                      </div>
+                      <div className="flex flex-col sm:flex-row gap-1.5">
+                        <input
+                          type="text"
+                          value={vdSampleText}
+                          onChange={(e) => setVdSampleText(e.target.value)}
+                          placeholder="Enter Hindi / Hinglish line to test..."
+                          className="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-emerald-300 text-[11px] text-slate-800"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleTestDesignedVoiceSample(vdResult.voiceId)}
+                          disabled={vdTestingSample}
+                          className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-bold text-[11px] cursor-pointer shrink-0"
+                        >
+                          {vdTestingSample ? "Testing..." : "Test Hindi / Hinglish"}
+                        </button>
+                      </div>
+                      {vdTestAudioUrl && (
+                        <audio controls src={vdTestAudioUrl} className="w-full h-8" />
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {savedDesignedVoices.length > 0 && (
+                  <div className="space-y-1.5 pt-2 border-t border-slate-100">
+                    <div className="text-[10.5px] font-bold text-slate-800">
+                      💾 My Saved Designed Voices ({savedDesignedVoices.length})
+                    </div>
+                    <div className="max-h-44 overflow-y-auto space-y-1.5 pr-1">
+                      {savedDesignedVoices.map((sv) => (
+                        <div
+                          key={sv.voiceId}
+                          className={`p-2 rounded-lg border text-[10.5px] space-y-1.5 ${
+                            formData.baseVoice === sv.voiceId
+                              ? "bg-amber-50 border-amber-400"
+                              : "bg-slate-50 border-slate-200"
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 truncate">
+                                {sv.displayName}{" "}
+                                <span className="font-mono font-normal text-[9.5px] text-slate-500">
+                                  ({sv.voiceId})
+                                </span>
+                              </div>
+                              {sv.prompt && (
+                                <div className="text-[10px] text-slate-500 truncate">{sv.prompt}</div>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleApplyAndSaveToCurrent(sv.voiceId)}
+                                className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px] cursor-pointer"
+                              >
+                                Save &amp; Apply
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleSaveAsNewCharacter(sv.voiceId, sv.displayName, sv.prompt)
+                                }
+                                className="px-2 py-0.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[10px] cursor-pointer"
+                              >
+                                + New Character
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSavedDesignedVoices(deleteDesignedVoice(sv.voiceId))
+                                }
+                                className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                                title="Remove from saved list"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+                          {sv.sampleAudioDataUrl && (
+                            <audio controls src={sv.sampleAudioDataUrl} className="w-full h-7" />
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {vdLibraryVoices.length > 0 && (
+                  <div className="space-y-1.5 pt-2 border-t border-slate-100">
+                    <div className="text-[10.5px] font-semibold text-slate-700">
+                      API Voices Returned ({vdLibraryVoices.length}) — custom voices shown first:
+                    </div>
+                    <div className="max-h-40 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5 pr-1">
+                      {vdLibraryVoices.slice(0, 60).map((lv) => (
+                        <div
+                          key={lv.id}
+                          className={`p-2 rounded border text-[10.5px] flex items-center justify-between gap-2 ${
+                            formData.baseVoice === lv.id
+                              ? "bg-amber-100 border-amber-400 text-slate-900"
+                              : "bg-slate-50 border-slate-200 text-slate-700"
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="font-bold truncate flex items-center gap-1">
+                              <span>{lv.displayName}</span>
+                              {lv.isCustom && (
+                                <span className="text-[9px] px-1 rounded bg-emerald-100 text-emerald-800">
+                                  Custom
+                                </span>
+                              )}
+                            </div>
+                            <div className="font-mono text-[9.5px] text-slate-500 truncate">
+                              {lv.id} {lv.languageCode ? `• ${lv.languageCode}` : ""} {lv.gender ? `• ${lv.gender}` : ""}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleApplyAndSaveToCurrent(lv.id)}
+                              className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px] cursor-pointer"
+                            >
+                              Use
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleSaveAsNewCharacter(lv.id, lv.displayName)}
+                              className="px-2 py-0.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[10px] cursor-pointer"
+                            >
+                              +Char
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-80 overflow-y-auto pr-1">
               {GEMINI_VOICES.map((v) => {

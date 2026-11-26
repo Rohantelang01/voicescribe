@@ -19,9 +19,16 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { TTSPoolState } from "@/lib/tts-projects";
-import { saveSrtToQueue } from "@/lib/audio-storage";
-import { generateSmartTitle } from "@/lib/title-generator";
+import { saveSrtToQueue, renameSrtInQueue } from "@/lib/audio-storage";
+import { PersonaConfig } from "@/lib/personas";
+import { generateStructuredName, stripFileExtension } from "@/lib/file-naming";
+import {
+  GEMINI_TEXT_MODELS,
+  GROQ_TEXT_MODELS,
+  resolveGeminiTextModel,
+} from "@/lib/gemini-text-models";
 import SrtSyncPreview from "@/components/SrtSyncPreview";
+import InlineRename from "@/components/InlineRename";
 
 // ─── Transform tasks ───
 type TaskId =
@@ -43,29 +50,12 @@ const TASKS: { id: TaskId; label: string; badge: string; desc: string; icon: str
   { id: "custom", label: "Custom", badge: "Prompt", desc: "Apply custom instructions to subtitle text", icon: "✨" },
 ];
 
-// ─── Text models (quota wale only) ───
-const GROQ_TEXT_MODELS = [
-  { id: "openai/gpt-oss-20b", label: "GPT-OSS 20B (Fast • 30 RPM)" },
-  { id: "openai/gpt-oss-120b", label: "GPT-OSS 120B (Best quality • Reasoning)" },
-  { id: "qwen/qwen3.8-27b", label: "Qwen 3.8 27B (Multilingual)" },
-];
-
-const GEMINI_TEXT_MODELS = [
-  { id: "gemini-3.1-flash-lite", label: "Gemini 3.1 Flash Lite (15 RPM • Recommended)" },
-  { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash Lite (15 RPM)" },
-  { id: "gemini-2.5-flash-lite", label: "Gemini 2.5 Flash Lite" },
-  { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash" },
-  { id: "gemini-3.5-flash", label: "Gemini 3.5 Flash" },
-  { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash" },
-  { id: "gemini-3-flash", label: "Gemini 3 Flash" },
-  { id: "gemini-3.6-flash", label: "Gemini 3.6 Flash" },
-  { id: "gemini-3.7-flash", label: "Gemini 3.7 Flash" },
-];
-
 interface SrtCleanerTabProps {
   poolState: TTSPoolState;
   onOpenKeys: () => void;
+  activePersona?: PersonaConfig;
   initialSrt?: string | null;
+  initialSrtName?: string | null;
   initialAudioFile?: File | null;
   initialAudioLabel?: string | null;
   initialScript?: string | null;
@@ -80,6 +70,8 @@ interface CleanerDraft {
   rawSrt: string;
   script: string;
   output: string;
+  outputName?: string;
+  outputVaultId?: string | null;
   task: TaskId;
   provider: "groq" | "gemini";
   groqModel: string;
@@ -103,7 +95,9 @@ function loadCleanerDraft(): Partial<CleanerDraft> | null {
 export default function SrtCleanerTab({
   poolState,
   onOpenKeys,
+  activePersona,
   initialSrt,
+  initialSrtName,
   initialAudioFile,
   initialAudioLabel,
   initialScript,
@@ -123,7 +117,9 @@ export default function SrtCleanerTab({
   const [customInstruction, setCustomInstruction] = useState("");
   const [provider, setProvider] = useState<"groq" | "gemini">(() => loadCleanerDraft()?.provider || "groq");
   const [groqModel, setGroqModel] = useState(() => loadCleanerDraft()?.groqModel || GROQ_TEXT_MODELS[0].id);
-  const [geminiModel, setGeminiModel] = useState(() => loadCleanerDraft()?.geminiModel || GEMINI_TEXT_MODELS[0].id);
+  const [geminiModel, setGeminiModel] = useState(() =>
+    resolveGeminiTextModel(loadCleanerDraft()?.geminiModel)
+  );
   const [maxWordsPerLine, setMaxWordsPerLine] = useState(() => loadCleanerDraft()?.maxWordsPerLine || 8);
   const [minWordsPerLine, setMinWordsPerLine] = useState(() => loadCleanerDraft()?.minWordsPerLine || 5);
 
@@ -131,6 +127,10 @@ export default function SrtCleanerTab({
   const [progressMsg, setProgressMsg] = useState("");
   const [batchProg, setBatchProg] = useState<{ b: number; of: number } | null>(null);
   const [output, setOutput] = useState(() => loadCleanerDraft()?.output || "");
+  const [outputName, setOutputName] = useState(() => loadCleanerDraft()?.outputName || "");
+  const [outputVaultId, setOutputVaultId] = useState<string | null>(
+    () => loadCleanerDraft()?.outputVaultId || null
+  );
   const [usedModel, setUsedModel] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -168,6 +168,34 @@ export default function SrtCleanerTab({
     return () => URL.revokeObjectURL(url);
   }, [audioFile]);
 
+  // Keep output SRT name synced if renamed from Asset Vault
+  useEffect(() => {
+    const handler = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ kind: "audio" | "srt"; id: string; name: string }>).detail;
+      if (!detail || detail.kind !== "srt") return;
+      if (outputVaultId && detail.id === outputVaultId) {
+        setOutputName(detail.name);
+      }
+    };
+    window.addEventListener("vault-item-renamed", handler);
+    return () => window.removeEventListener("vault-item-renamed", handler);
+  }, [outputVaultId]);
+
+  // Clear transformed SRT if deleted or cleared in Asset Vault
+  useEffect(() => {
+    const handler = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ all: boolean; id?: string }>).detail;
+      if (!detail) return;
+      if (detail.all || (detail.id && outputVaultId === detail.id)) {
+        setOutput("");
+        setOutputName("");
+        setOutputVaultId(null);
+      }
+    };
+    window.addEventListener("vault-srt-deleted", handler);
+    return () => window.removeEventListener("vault-srt-deleted", handler);
+  }, [outputVaultId]);
+
   // Local autosave — tab switch / reload par kaam bana rahe
   useEffect(() => {
     const t = setTimeout(() => {
@@ -176,6 +204,8 @@ export default function SrtCleanerTab({
           rawSrt,
           script,
           output,
+          outputName,
+          outputVaultId,
           task,
           provider,
           groqModel,
@@ -189,7 +219,7 @@ export default function SrtCleanerTab({
       }
     }, 500);
     return () => clearTimeout(t);
-  }, [rawSrt, script, output, task, provider, groqModel, geminiModel, maxWordsPerLine, minWordsPerLine]);
+  }, [rawSrt, script, output, outputName, outputVaultId, task, provider, groqModel, geminiModel, maxWordsPerLine, minWordsPerLine]);
 
   const activeProject =
     poolState.projects.find((p) => p.id === poolState.activeProjectId) || poolState.projects[0];
@@ -297,14 +327,21 @@ export default function SrtCleanerTab({
       setBatchProg(null);
 
       try {
-        const taskLabel = TASKS.find((t) => t.id === task)?.label || task;
-        const smartName = generateSmartTitle(srtContent, "Cleaned SRT");
+        const srtBaseName = generateStructuredName({
+          stage: "srtclean",
+          persona: activePersona,
+          sourceFilename: audioFile?.name || initialSrtName,
+        });
+        const vaultId = `srt_clean_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        setOutputName(srtBaseName);
+        setOutputVaultId(vaultId);
         await saveSrtToQueue({
-          name: `${smartName} (${taskLabel})`,
+          id: vaultId,
+          name: srtBaseName,
           sourceTab: "srt-cleaner",
           srtContent,
           scriptStyle: task,
-          filename: `${smartName.toLowerCase().replace(/\s+/g, "-")}-${task}.srt`,
+          filename: `${srtBaseName}.srt`,
         });
       } catch (e) {
         console.warn("Vault save skip:", e);
@@ -603,13 +640,25 @@ export default function SrtCleanerTab({
 
           {/* Output + Live Sync Preview */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between px-1 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="font-semibold text-slate-900">Transformed SRT</span>
-                {usedModel && <span className="text-[10px] text-slate-400 font-mono">{usedModel}</span>}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="font-semibold text-slate-900 shrink-0">Transformed SRT</span>
+                {usedModel && <span className="text-[10px] text-slate-400 font-mono truncate">{usedModel}</span>}
               </div>
               {output && (
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <InlineRename
+                    value={stripFileExtension(outputName || `cleaned-${task}`)}
+                    extension=".srt"
+                    size="xs"
+                    className="bg-white border border-slate-200 rounded-md px-2 py-0.5 max-w-[210px]"
+                    onRename={async (newName) => {
+                      setOutputName(newName);
+                      if (outputVaultId) {
+                        await renameSrtInQueue(outputVaultId, newName);
+                      }
+                    }}
+                  />
                   <button
                     onClick={() => {
                       navigator.clipboard.writeText(output);
@@ -623,7 +672,7 @@ export default function SrtCleanerTab({
                   </button>
                   <a
                     href={`data:text/plain;charset=utf-8,${encodeURIComponent(output)}`}
-                    download={`cleaned-${task}.srt`}
+                    download={`${outputName || `cleaned-${task}`}.srt`}
                     className="flex items-center gap-1 px-3 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
@@ -665,7 +714,7 @@ export default function SrtCleanerTab({
                 <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-emerald-200/60">
                   <a
                     href={`data:text/plain;charset=utf-8,${encodeURIComponent(output)}`}
-                    download={`cleaned-${task}.srt`}
+                    download={`${outputName || `cleaned-${task}`}.srt`}
                     className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-sm shadow-emerald-600/20 cursor-pointer"
                   >
                     <Download className="w-4 h-4" />

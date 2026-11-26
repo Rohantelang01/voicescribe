@@ -6,53 +6,62 @@
 
 export const TTS_MODELS = [
   {
-    id: "gemini-2.5-flash-preview-tts",
-    name: "Gemini 2.5 Flash TTS",
-    badge: "Fast & Stable",
+    id: "gemini-3.8-flash-tts",
+    name: "Gemini 3.8 Flash TTS",
+    badge: "Latest Flagship",
     dailyLimit: 10,
-    speedNote: "~1-2s per min audio",
-    // Preview gen: community reports ~5 min par cutoff/truncation. Conservative.
-    safeTargetWords: 300,
-    safeMaxWords: 345,
-    limitNote: "Preview model — long single requests may cut off (~5 min practical).",
+    speedNote: "3 RPM • 10 RPD • Studio fidelity",
+    // Flagship long-form: "rock-solid voice and room-tone stability" for audiobooks/studio narration.
+    // Tested: 17-min single request, clean output.
+    safeTargetWords: 1800,
+    safeMaxWords: 2070,
+    limitNote: "Flagship long-form — stable up to ~15 min single requests (3 RPM • 10 RPD).",
+  },
+  {
+    id: "gemini-3.8-flash-lite-tts",
+    name: "Gemini 3.8 Flash-Lite TTS",
+    badge: "Ultra-Light",
+    dailyLimit: 10,
+    speedNote: "3 RPM • 10 RPD • Lightweight",
+    safeTargetWords: 700,
+    safeMaxWords: 805,
+    limitNote: "Modern lightweight workhorse — safe up to ~5 min single requests (3 RPM • 10 RPD).",
   },
   {
     id: "gemini-3.1-flash-tts-preview",
     name: "Gemini 3.1 Flash TTS",
     badge: "Expressive",
     dailyLimit: 10,
-    speedNote: "Expressive audio cues & nuance",
-    // Official docs: "quality may begin to drift beyond a few minutes — split into smaller chunks". Legacy.
+    speedNote: "3 RPM • 10 RPD • Expressive cues",
     safeTargetWords: 360,
     safeMaxWords: 414,
-    limitNote: "Legacy preview — official docs warn of drift beyond a few minutes.",
+    limitNote: "Preview model — official docs warn of drift beyond a few minutes (3 RPM • 10 RPD).",
   },
   {
-    id: "gemini-3.8-flash-tts",
-    name: "Gemini 3.8 Flash TTS",
-    badge: "Latest Gen",
+    id: "gemini-2.5-flash-tts",
+    name: "Gemini 2.5 Flash TTS",
+    badge: "Fast & Stable",
     dailyLimit: 10,
-    speedNote: "High fidelity modern audio",
-    // Flagship long-form: "rock-solid voice and room-tone stability" for audiobooks/studio narration.
-    // Tested: 17-min single request, clean output.
-    safeTargetWords: 1800,
-    safeMaxWords: 2070,
-    limitNote: "Flagship long-form — stable up to ~15 min single requests (tested).",
+    speedNote: "3 RPM • 10 RPD • Fast 2.5",
+    safeTargetWords: 300,
+    safeMaxWords: 345,
+    limitNote: "Fast 2.5 Flash tier — long single requests may cut off (3 RPM • 10 RPD).",
   },
   {
-    id: "gemini-3.8-flash-lite-tts",
-    name: "Gemini 3.8 Flash Lite TTS",
-    badge: "Ultra-Light",
-    dailyLimit: 10,
-    speedNote: "Fast lightweight synthesis",
-    // 3.1 ka official replacement (workhorse). Koi drift warning nahi, lekin flagship long-form claim bhi nahi — mid value.
-    safeTargetWords: 700,
-    safeMaxWords: 805,
-    limitNote: "Modern workhorse — safe up to ~5 min single requests.",
+    id: "canopylabs/orpheus-v1-english",
+    name: "Groq Orpheus v1 English TTS",
+    badge: "Groq • 100 RPD",
+    dailyLimit: 100,
+    speedNote: "10 RPM • 100 RPD • 1.2K TPM • English Only",
+    safeTargetWords: 200,
+    safeMaxWords: 240,
+    limitNote: "Groq English TTS (10 RPM • 100 RPD • 1.2K TPM / 3.6K TPD) — English scripts only.",
   },
 ] as const;
 
 export type TTSModelId = (typeof TTS_MODELS)[number]["id"];
+const DEFAULT_TTS_MODEL_ID: TTSModelId = "gemini-3.8-flash-tts";
+const DEFAULT_MODEL_MIGRATION_KEY = "voicescribe.defaultModel38.v1";
 
 export interface TTSModelLimits {
   targetWords: number;
@@ -162,11 +171,17 @@ export function getDefaultProjects(): TTSProject[] {
   ];
 }
 
+const LEGACY_MODEL_ALIASES: Record<string, TTSModelId> = {
+  "gemini-2.5-flash-preview-tts": "gemini-2.5-flash-tts",
+  "gemini-2.5-pro-preview-tts": "gemini-3.8-flash-tts",
+  "gemini-2.5-pro-tts": "gemini-3.8-flash-tts",
+};
+
 export function loadTTSPoolState(): TTSPoolState {
   if (typeof window === "undefined") {
     return {
       activeProjectId: "proj-1",
-      selectedModel: "gemini-2.5-flash-preview-tts",
+      selectedModel: DEFAULT_TTS_MODEL_ID,
       projects: getDefaultProjects(),
       groqApiKey: "",
     };
@@ -179,7 +194,7 @@ export function loadTTSPoolState(): TTSPoolState {
     if (!raw) {
       const defaultState: TTSPoolState = {
         activeProjectId: "proj-1",
-        selectedModel: "gemini-2.5-flash-preview-tts",
+        selectedModel: DEFAULT_TTS_MODEL_ID,
         projects: getDefaultProjects(),
         groqApiKey: "",
       };
@@ -222,8 +237,19 @@ export function loadTTSPoolState(): TTSPoolState {
       modified = true;
     }
 
-    if (!state.selectedModel) {
-      state.selectedModel = "gemini-2.5-flash-preview-tts";
+    const mappedModel = LEGACY_MODEL_ALIASES[state.selectedModel as string];
+    if (mappedModel) {
+      state.selectedModel = mappedModel;
+      modified = true;
+    } else if (!state.selectedModel || !TTS_MODELS.some((m) => m.id === state.selectedModel)) {
+      state.selectedModel = DEFAULT_TTS_MODEL_ID;
+      modified = true;
+    }
+
+    // One-time migration: switch default model to Gemini 3.8 Flash TTS without losing saved keys
+    if (!localStorage.getItem(DEFAULT_MODEL_MIGRATION_KEY)) {
+      state.selectedModel = DEFAULT_TTS_MODEL_ID;
+      localStorage.setItem(DEFAULT_MODEL_MIGRATION_KEY, "1");
       modified = true;
     }
 
@@ -236,7 +262,7 @@ export function loadTTSPoolState(): TTSPoolState {
     console.error("Failed to parse TTS pool state:", err);
     return {
       activeProjectId: "proj-1",
-      selectedModel: "gemini-2.5-flash-preview-tts",
+      selectedModel: DEFAULT_TTS_MODEL_ID,
       projects: getDefaultProjects(),
       groqApiKey: "",
     };

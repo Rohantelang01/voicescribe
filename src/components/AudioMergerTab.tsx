@@ -17,10 +17,17 @@ import {
   FileText,
 } from "lucide-react";
 import { PipelineVoiceoverPart, dataUrlToFile } from "@/lib/pipeline-store";
-import { saveAudioToQueue, getLatestAudioByTab } from "@/lib/audio-storage";
-import { generateSmartTitle } from "@/lib/title-generator";
+import { saveAudioToQueue, renameAudioInQueue } from "@/lib/audio-storage";
+import { PersonaConfig } from "@/lib/personas";
+import {
+  generateStructuredName,
+  replaceExtension,
+  sanitizeFileBaseName,
+  stripFileExtension,
+} from "@/lib/file-naming";
 import { numberedTitle, useFeatureTitles } from "@/lib/feature-titles";
 import StudioAudioPlayer from "@/components/StudioAudioPlayer";
+import InlineRename from "@/components/InlineRename";
 
 interface AudioFileItem {
   id: string;
@@ -31,12 +38,14 @@ interface AudioFileItem {
 
 interface AudioMergerTabProps {
   initialVoiceoverParts?: PipelineVoiceoverPart[];
+  activePersona?: PersonaConfig;
   onSendToCleaner?: (file: File) => void;
   onSendToTranscribe?: (file: File) => void;
 }
 
 export default function AudioMergerTab({
   initialVoiceoverParts = [],
+  activePersona,
   onSendToCleaner,
   onSendToTranscribe,
 }: AudioMergerTabProps) {
@@ -53,6 +62,7 @@ export default function AudioMergerTab({
     sizeBytes: number;
     filename: string;
     filesMergedCount: number;
+    vaultId?: string;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -62,10 +72,8 @@ export default function AudioMergerTab({
   useEffect(() => {
     if (initialVoiceoverParts && initialVoiceoverParts.length > 0) {
       const items: AudioFileItem[] = initialVoiceoverParts.map((p) => {
-        const file = dataUrlToFile(
-          p.dataUrl,
-          `part_${p.partNumber}_${p.title.replace(/[^a-zA-Z0-9]/g, "_")}.wav`
-        );
+        const cleanTitle = sanitizeFileBaseName(p.title, `part-${p.partNumber}`);
+        const file = dataUrlToFile(p.dataUrl, `${cleanTitle}.wav`);
         return {
           id: p.id,
           file,
@@ -76,6 +84,36 @@ export default function AudioMergerTab({
       setFileList(items);
     }
   }, [initialVoiceoverParts]);
+
+  // Keep merged result synced if renamed from Asset Vault
+  useEffect(() => {
+    const handler = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ kind: "audio" | "srt"; id: string; name: string }>).detail;
+      if (!detail || detail.kind !== "audio") return;
+      setMergedResult((prev) =>
+        prev && prev.vaultId === detail.id
+          ? { ...prev, filename: replaceExtension(prev.filename, detail.name, outputFormat) }
+          : prev
+      );
+    };
+    window.addEventListener("vault-item-renamed", handler);
+    return () => window.removeEventListener("vault-item-renamed", handler);
+  }, [outputFormat]);
+
+  // Clear merged result if deleted or cleared in Asset Vault
+  useEffect(() => {
+    const handler = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ all: boolean; id?: string }>).detail;
+      if (!detail) return;
+      if (detail.all) {
+        setMergedResult(null);
+      } else if (detail.id) {
+        setMergedResult((prev) => (prev && prev.vaultId === detail.id ? null : prev));
+      }
+    };
+    window.addEventListener("vault-audio-deleted", handler);
+    return () => window.removeEventListener("vault-audio-deleted", handler);
+  }, []);
 
   const handleAddFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
@@ -136,13 +174,24 @@ export default function AudioMergerTab({
         throw new Error(data.error || "Merging failed");
       }
 
-      setMergedResult(data);
+      const mergedBaseName = generateStructuredName({
+        stage: "merger",
+        persona: activePersona,
+        sourceFilename: fileList[0]?.name,
+      });
+      const mergedFilename = `${mergedBaseName}.${outputFormat}`;
+      const vaultId = `audio_merger_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+      setMergedResult({
+        ...data,
+        filename: mergedFilename,
+        vaultId,
+      });
 
       try {
-        const rawNames = fileList.map((f) => f.name.replace(/\.[^/.]+$/, "")).join(" ");
-        const smartName = generateSmartTitle(rawNames, "Merged Audio");
         await saveAudioToQueue({
-          name: smartName,
+          id: vaultId,
+          name: mergedBaseName,
           sourceTab: "merger",
           durationSeconds: data.durationSeconds,
           sizeBytes: data.sizeBytes,
@@ -229,11 +278,25 @@ export default function AudioMergerTab({
                   key={item.id}
                   className="p-3 rounded-xl bg-white border border-slate-200 shadow-2xs flex items-center justify-between gap-3 text-xs"
                 >
-                  <div className="flex items-center gap-2.5 overflow-hidden">
+                  <div className="flex items-center gap-2.5 overflow-hidden flex-1 min-w-0">
                     <span className="w-5 h-5 rounded-md bg-amber-100 text-amber-800 font-bold flex items-center justify-center text-[11px] shrink-0">
                       {index + 1}
                     </span>
-                    <span className="truncate font-semibold text-slate-800">{item.name}</span>
+                    <InlineRename
+                      value={stripFileExtension(item.name)}
+                      extension={item.name.match(/(\.[^/.]+)$/)?.[1] || ""}
+                      size="xs"
+                      className="flex-1 min-w-0"
+                      onRename={(newBase) => {
+                        const nextName = replaceExtension(item.name, newBase);
+                        const renamedFile = new File([item.file], nextName, { type: item.file.type });
+                        setFileList((prev) =>
+                          prev.map((x) =>
+                            x.id === item.id ? { ...x, name: nextName, file: renamedFile } : x
+                          )
+                        );
+                      }}
+                    />
                     <span className="text-[11px] text-slate-400 shrink-0">
                       ({(item.size / 1024 / 1024).toFixed(2)} MB)
                     </span>
@@ -348,12 +411,28 @@ export default function AudioMergerTab({
                   <div className="w-9 h-9 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-700 shrink-0 shadow-2xs">
                     <CheckCircle2 className="w-5 h-5" />
                   </div>
-                  <div>
-                    <div className="flex items-center gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <h4 className="text-sm font-bold text-slate-900">Merged Audio Ready</h4>
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
                         {fileList.length} Tracks Combined
                       </span>
+                    </div>
+                    <div className="mt-1">
+                      <InlineRename
+                        value={stripFileExtension(mergedResult.filename)}
+                        extension={mergedResult.filename.endsWith(".wav") ? ".wav" : ".mp3"}
+                        size="sm"
+                        onRename={async (newName) => {
+                          const nextFilename = replaceExtension(mergedResult.filename, newName, outputFormat);
+                          setMergedResult((prev) =>
+                            prev ? { ...prev, filename: nextFilename } : prev
+                          );
+                          if (mergedResult.vaultId) {
+                            await renameAudioInQueue(mergedResult.vaultId, newName);
+                          }
+                        }}
+                      />
                     </div>
                     <p className="text-xs text-slate-500 mt-0.5">
                       Duration: <b className="text-slate-800">{Math.round(mergedResult.durationSeconds)}s</b> &bull; Size:{" "}

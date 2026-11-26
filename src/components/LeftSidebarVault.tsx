@@ -25,6 +25,8 @@ import {
   StoredSrtItem,
   getAudioQueue,
   getSrtQueue,
+  renameAudioInQueue,
+  renameSrtInQueue,
   deleteAudioFromQueue,
   deleteSrtFromQueue,
   clearAudioQueue,
@@ -33,6 +35,7 @@ import {
   MAX_SRT_LIMIT,
 } from "@/lib/audio-storage";
 import { numberedTitle, useFeatureTitles } from "@/lib/feature-titles";
+import InlineRename from "@/components/InlineRename";
 
 interface LeftSidebarVaultProps {
   onLoadAudioToTab?: (item: StoredAudioItem, targetTab: string) => void;
@@ -323,9 +326,16 @@ export default function LeftSidebarVault({
                         {/* Title & Badge */}
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 flex-1">
-                            <h4 className="font-bold text-slate-900 truncate text-[11.5px]" title={item.name}>
-                              🎧 {item.name}
-                            </h4>
+                            <InlineRename
+                              value={item.name}
+                              extension={`.${item.format || "mp3"}`}
+                              prefixIcon={<span>🎧</span>}
+                              size="xs"
+                              onRename={async (newName) => {
+                                await renameAudioInQueue(item.id, newName);
+                                await refreshVault();
+                              }}
+                            />
                             <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-500">
                               <span className="font-mono font-semibold text-slate-700">
                                 {formatSeconds(item.durationSeconds)}
@@ -422,9 +432,16 @@ export default function LeftSidebarVault({
                         {/* Title & Cues */}
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 flex-1">
-                            <h4 className="font-bold text-slate-900 truncate text-[11.5px]" title={item.name}>
-                              📝 {item.name}
-                            </h4>
+                            <InlineRename
+                              value={item.name}
+                              extension=".srt"
+                              prefixIcon={<span>📝</span>}
+                              size="xs"
+                              onRename={async (newName) => {
+                                await renameSrtInQueue(item.id, newName);
+                                await refreshVault();
+                              }}
+                            />
                             <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-500">
                               <span className="font-bold text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded border border-blue-200">
                                 {item.cuesCount} Cues
@@ -507,7 +524,11 @@ export default function LeftSidebarVault({
                 <span>FIFO Max 20 Auto-Prune</span>
                 <button
                   onClick={async () => {
-                    if (confirm("Are you sure you want to clear all stored files from the Asset Vault?")) {
+                    const msg =
+                      vaultTab === "audio"
+                        ? "Clear all saved audios? This will permanently delete all stored audios from the Asset Vault and Studio/Pipeline players."
+                        : "Clear all saved SRT subtitles from the Asset Vault and active previews?";
+                    if (confirm(msg)) {
                       if (vaultTab === "audio") await clearAudioQueue();
                       else await clearSrtQueue();
                       await refreshVault();

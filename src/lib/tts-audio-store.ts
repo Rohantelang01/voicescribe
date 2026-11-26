@@ -156,15 +156,32 @@ export async function loadAudioFromStorage(boxId: string): Promise<any | null> {
 }
 
 /**
- * Deletes audio for a specific box.
+ * Deletes audio for a specific box (and clears its audio metadata from saved boxes).
  */
 export async function deleteAudioFromStorage(boxId: string): Promise<void> {
   try {
     const db = await openTTSDB();
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_AUDIO, "readwrite");
-      const store = tx.objectStore(STORE_AUDIO);
-      store.delete(boxId);
+      const tx = db.transaction([STORE_AUDIO, STORE_BOXES], "readwrite");
+      tx.objectStore(STORE_AUDIO).delete(boxId);
+
+      const boxStore = tx.objectStore(STORE_BOXES);
+      const cursorReq = boxStore.openCursor();
+      cursorReq.onsuccess = () => {
+        const cursor = cursorReq.result;
+        if (!cursor) return;
+        const boxes = cursor.value;
+        if (Array.isArray(boxes) && boxes.some((b: any) => b?.id === boxId)) {
+          const updated = boxes.map((b: any) =>
+            b?.id === boxId
+              ? { ...b, status: "idle", audioResult: null, hasAudio: false }
+              : b
+          );
+          cursor.update(updated);
+        }
+        cursor.continue();
+      };
+
       tx.oncomplete = () => {
         db.close();
         resolve();
@@ -176,6 +193,48 @@ export async function deleteAudioFromStorage(boxId: string): Promise<void> {
     });
   } catch (err) {
     console.warn("[Storage] Failed to delete audio:", err);
+  }
+}
+
+/**
+ * Clears all generated audio tracks across all personas while preserving script text in boxes.
+ */
+export async function clearAllStudioAudioTracks(): Promise<void> {
+  try {
+    const db = await openTTSDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction([STORE_AUDIO, STORE_BOXES], "readwrite");
+      tx.objectStore(STORE_AUDIO).clear();
+
+      const boxStore = tx.objectStore(STORE_BOXES);
+      const cursorReq = boxStore.openCursor();
+      cursorReq.onsuccess = () => {
+        const cursor = cursorReq.result;
+        if (!cursor) return;
+        const boxes = cursor.value;
+        if (Array.isArray(boxes)) {
+          const updated = boxes.map((b: any) => ({
+            ...b,
+            status: "idle",
+            audioResult: null,
+            hasAudio: false,
+          }));
+          cursor.update(updated);
+        }
+        cursor.continue();
+      };
+
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        db.close();
+        reject(tx.error);
+      };
+    });
+  } catch (err) {
+    console.warn("[Storage] Failed to clear studio audio tracks:", err);
   }
 }
 

@@ -18,10 +18,12 @@ import {
 import {
   StoredAudioItem,
   getAudioQueue,
+  renameAudioInQueue,
   deleteAudioFromQueue,
   clearAudioQueue,
 } from "@/lib/audio-storage";
 import StudioAudioPlayer from "@/components/StudioAudioPlayer";
+import InlineRename from "@/components/InlineRename";
 import { useFeatureTitles } from "@/lib/feature-titles";
 
 interface AudioHistoryModalProps {
@@ -145,9 +147,9 @@ export default function AudioHistoryModal({
                   className="p-3.5 rounded-xl border border-slate-200 bg-white hover:border-amber-300 transition-all space-y-2 shadow-2xs"
                 >
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
                       <span
-                        className={`text-[9px] uppercase px-1.5 py-0.5 rounded font-bold ${
+                        className={`text-[9px] uppercase px-1.5 py-0.5 rounded font-bold shrink-0 ${
                           item.sourceTab === "cleaner"
                             ? "bg-emerald-100 text-emerald-800"
                             : item.sourceTab === "merger"
@@ -157,9 +159,16 @@ export default function AudioHistoryModal({
                       >
                         {item.sourceTab}
                       </span>
-                      <span className="text-xs font-bold text-slate-900 truncate max-w-xs">
-                        {item.name}
-                      </span>
+                      <InlineRename
+                        value={item.name}
+                        extension={`.${item.format}`}
+                        size="xs"
+                        className="max-w-xs"
+                        onRename={async (newName) => {
+                          await renameAudioInQueue(item.id, newName);
+                          await loadHistory();
+                        }}
+                      />
                     </div>
 
                     <div className="flex items-center gap-2 text-[11px] text-slate-400 font-mono">

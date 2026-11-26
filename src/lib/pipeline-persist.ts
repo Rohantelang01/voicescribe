@@ -115,6 +115,20 @@ function loadPipelineText(): PipelineTextSnapshot | null {
   }
 }
 
+export async function clearPipelineAudioFiles(): Promise<void> {
+  try {
+    const db = await openSessionDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(FILE_STORE, "readwrite");
+      tx.objectStore(FILE_STORE).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    /* ignore */
+  }
+}
+
 export async function loadPipelineSession(): Promise<PipelineSession | null> {
   const text = loadPipelineText();
   if (!text) return null;

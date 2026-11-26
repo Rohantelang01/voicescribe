@@ -27,6 +27,8 @@ import {
   Cpu,
   Key,
   Merge,
+  Loader2,
+  Undo2,
 } from "lucide-react";
 import { PersonaConfig } from "@/lib/personas";
 import { splitScriptIntoSafeParts } from "@/lib/tts-splitter";
@@ -39,6 +41,10 @@ import {
   getRemainingRequests,
 } from "@/lib/tts-projects";
 import {
+  GEMINI_TEXT_MODELS,
+  GROQ_TEXT_MODELS,
+} from "@/lib/gemini-text-models";
+import {
   saveBoxesToStorage,
   loadBoxesFromStorage,
   saveAudioToStorage,
@@ -46,9 +52,19 @@ import {
   deleteAudioFromStorage,
   clearAllTTSDataForPersona,
 } from "@/lib/tts-audio-store";
-import { saveAudioToQueue, saveSrtToQueue } from "@/lib/audio-storage";
-import { generateSmartTitle } from "@/lib/title-generator";
+import {
+  saveAudioToQueue,
+  saveSrtToQueue,
+  renameAudioInQueue,
+  renameSrtInQueue,
+} from "@/lib/audio-storage";
+import {
+  generateStructuredName,
+  replaceExtension,
+  stripFileExtension,
+} from "@/lib/file-naming";
 import StudioAudioPlayer from "@/components/StudioAudioPlayer";
+import InlineRename from "@/components/InlineRename";
 import { useFeatureTitles } from "@/lib/feature-titles";
 
 export interface ScriptPartBox {
@@ -69,6 +85,8 @@ export interface ScriptPartBox {
     sampleRate: number;
     sizeBytes: number;
     model: string;
+    displayName?: string;
+    filename?: string;
   } | null;
 }
 
@@ -141,6 +159,30 @@ export default function StudioTab({
   const boxLimits = (box: ScriptPartBox) =>
     getTTSLimits(box.overrideModel || poolState.selectedModel);
 
+  const getBoxDisplayName = (box: ScriptPartBox) =>
+    box.audioResult?.displayName ||
+    stripFileExtension(
+      box.audioResult?.filename ||
+        `${persona.id}-raw-${String(box.partNumber).padStart(2, "0")}`
+    );
+
+  const getBoxFilename = (box: ScriptPartBox) =>
+    box.audioResult?.filename || `${getBoxDisplayName(box)}.wav`;
+
+  const handleRenameBoxAudio = async (box: ScriptPartBox, newBaseName: string) => {
+    if (!box.audioResult) return;
+    const updatedAudio = {
+      ...box.audioResult,
+      displayName: newBaseName,
+      filename: `${newBaseName}.wav`,
+    };
+    setPartBoxes((prev) =>
+      prev.map((b) => (b.id === box.id ? { ...b, audioResult: updatedAudio } : b))
+    );
+    await saveAudioToStorage(box.id, updatedAudio, persona.id, box.text);
+    await renameAudioInQueue(box.id, newBaseName);
+  };
+
   const createEmptyBox = (partNumber: number): ScriptPartBox => ({
     id: `box_${Date.now()}_${partNumber}_${Math.random().toString(36).slice(2, 7)}`,
     partNumber,
@@ -177,6 +219,9 @@ export default function StudioTab({
     sizeBytes: number;
     filename: string;
     srtContent?: string | null;
+    srtFilename?: string;
+    vaultId?: string;
+    srtVaultId?: string;
     filtersApplied?: string[];
   } | null>(null);
 
@@ -190,6 +235,29 @@ export default function StudioTab({
 
   // Batch Generation State
   const [isBatchGenerating, setIsBatchGenerating] = useState(false);
+
+  // Emotion Enhancer (Text-to-Text LLM) State — default GPT-OSS 120B
+  const [emotionModel, setEmotionModel] = useState<string>(() => {
+    try {
+      if (typeof window !== "undefined") {
+        const saved = window.localStorage.getItem("voicescribe.emotionModel.v1");
+        if (saved) return saved;
+      }
+    } catch {
+      /* ignore */
+    }
+    return GROQ_TEXT_MODELS[0].id; // "openai/gpt-oss-120b"
+  });
+  const [improvingBoxId, setImprovingBoxId] = useState<string | null>(null);
+  const [undoEmotionMap, setUndoEmotionMap] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("voicescribe.emotionModel.v1", emotionModel);
+    } catch {
+      /* ignore */
+    }
+  }, [emotionModel]);
 
   // Sync director prompt when persona changes
   useEffect(() => {
@@ -216,6 +284,8 @@ export default function StudioTab({
                   sampleRate: cachedAudio.sampleRate,
                   sizeBytes: cachedAudio.sizeBytes,
                   model: cachedAudio.model || poolState.selectedModel,
+                  displayName: cachedAudio.displayName,
+                  filename: cachedAudio.filename,
                 },
               };
             }
@@ -259,12 +329,106 @@ export default function StudioTab({
     initDrafts();
   }, [persona.id]);
 
-  // Save drafts on change
+  // Sync drafts on change
   useEffect(() => {
     if (partBoxes.length > 0) {
       saveBoxesToStorage(persona.id, partBoxes);
     }
   }, [partBoxes, persona.id]);
+
+  // Keep studio boxes & master result synced if renamed from Asset Vault
+  useEffect(() => {
+    const handler = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ kind: "audio" | "srt"; id: string; name: string }>).detail;
+      if (!detail) return;
+      if (detail.kind === "audio") {
+        setPartBoxes((prev) =>
+          prev.map((b) =>
+            b.id === detail.id && b.audioResult
+              ? {
+                  ...b,
+                  audioResult: {
+                    ...b.audioResult,
+                    displayName: detail.name,
+                    filename: `${detail.name}.wav`,
+                  },
+                }
+              : b
+          )
+        );
+        setMasterResult((prev) =>
+          prev && prev.vaultId === detail.id
+            ? { ...prev, filename: replaceExtension(prev.filename, detail.name, "mp3") }
+            : prev
+        );
+      } else if (detail.kind === "srt") {
+        setMasterResult((prev) =>
+          prev && prev.srtVaultId === detail.id
+            ? { ...prev, srtFilename: `${detail.name}.srt` }
+            : prev
+        );
+      }
+    };
+    window.addEventListener("vault-item-renamed", handler);
+    return () => window.removeEventListener("vault-item-renamed", handler);
+  }, []);
+
+  // Clear Studio audio state when items are deleted or cleared in Asset Vault
+  useEffect(() => {
+    const onAudioDeleted = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ all: boolean; id?: string }>).detail;
+      if (!detail) return;
+      if (detail.all) {
+        audioPlayerRef.current?.pause();
+        setPlayingBoxId(null);
+        setPartBoxes((prev) =>
+          prev.map((b) => ({ ...b, status: "idle", audioResult: null }))
+        );
+        setMasterResult(null);
+      } else if (detail.id) {
+        const deletedId = detail.id;
+        setPlayingBoxId((curr) => {
+          if (curr === deletedId) {
+            audioPlayerRef.current?.pause();
+            return null;
+          }
+          return curr;
+        });
+        setPartBoxes((prev) =>
+          prev.map((b) =>
+            b.id === deletedId ? { ...b, status: "idle", audioResult: null } : b
+          )
+        );
+        setMasterResult((prev) =>
+          prev && prev.vaultId === deletedId ? null : prev
+        );
+      }
+    };
+
+    const onSrtDeleted = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ all: boolean; id?: string }>).detail;
+      if (!detail) return;
+      setMasterResult((prev) => {
+        if (!prev) return prev;
+        if (detail.all || (detail.id && prev.srtVaultId === detail.id)) {
+          return {
+            ...prev,
+            srtContent: null,
+            srtFilename: undefined,
+            srtVaultId: undefined,
+          };
+        }
+        return prev;
+      });
+    };
+
+    window.addEventListener("vault-audio-deleted", onAudioDeleted);
+    window.addEventListener("vault-srt-deleted", onSrtDeleted);
+    return () => {
+      window.removeEventListener("vault-audio-deleted", onAudioDeleted);
+      window.removeEventListener("vault-srt-deleted", onSrtDeleted);
+    };
+  }, []);
 
   // Handle Template Selection
   const handleTemplateSelect = (templateId: string) => {
@@ -402,14 +566,22 @@ export default function StudioTab({
     const activeProject =
       poolState.projects.find((p) => p.id === targetProjectId) || poolState.projects[0];
 
-    if (!activeProject || !activeProject.apiKey.trim()) {
+    const modelToUse = box.overrideModel || poolState.selectedModel;
+    const isGroqTts = modelToUse.startsWith("canopylabs/orpheus");
+
+    if (isGroqTts) {
+      if (!poolState.groqApiKey?.trim()) {
+        alert("Please enter your Groq API key in API Settings to use Groq Orpheus TTS!");
+        onOpenKeys();
+        return;
+      }
+    } else if (!activeProject || !activeProject.apiKey.trim()) {
       alert("Please enter a Google Cloud Gemini API key in API Settings first!");
       onOpenKeys();
       return;
     }
 
-    const apiKey = activeProject.apiKey.trim();
-    const modelToUse = box.overrideModel || poolState.selectedModel;
+    const apiKey = activeProject?.apiKey?.trim() || "";
 
     setPartBoxes((prev) =>
       prev.map((b) => (b.id === boxId ? { ...b, status: "generating", error: null } : b))
@@ -422,8 +594,10 @@ export default function StudioTab({
         body: JSON.stringify({
           text: box.text,
           voiceName: persona.baseVoice,
+          gender: persona.gender,
           model: modelToUse,
           apiKey,
+          groqApiKey: poolState.groqApiKey || "",
           directorPrompt,
         }),
       });
@@ -433,12 +607,17 @@ export default function StudioTab({
         throw new Error(data.error || "Failed to generate voiceover");
       }
 
+      const rawBaseName = generateStructuredName({ stage: "raw", persona });
+      const rawFilename = `${rawBaseName}.wav`;
+
       const audioResult = {
         audioDataUrl: data.audioDataUrl,
         durationSeconds: data.durationSeconds,
         sampleRate: data.sampleRate,
         sizeBytes: data.sizeBytes,
         model: data.model,
+        displayName: rawBaseName,
+        filename: rawFilename,
       };
 
       await saveAudioToStorage(box.id, audioResult, persona.id, box.text);
@@ -459,13 +638,9 @@ export default function StudioTab({
       );
 
       try {
-        const smartName = generateSmartTitle(
-          box.text,
-          `${persona.name} Part ${box.partNumber}`
-        );
         await saveAudioToQueue({
           id: boxId,
-          name: smartName,
+          name: rawBaseName,
           sourceTab: "studio",
           durationSeconds: audioResult.durationSeconds,
           sizeBytes: audioResult.sizeBytes,
@@ -482,6 +657,110 @@ export default function StudioTab({
         )
       );
     }
+  };
+
+  // Improve Emotion for Single Box (Gemini 3.8 Emphasis + <...> Vocal Tags)
+  const handleImproveEmotionBox = async (boxId: string) => {
+    const box = partBoxes.find((b) => b.id === boxId);
+    if (!box || !box.text.trim() || improvingBoxId) return;
+
+    const isGroqModel = GROQ_TEXT_MODELS.some((m) => m.id === emotionModel);
+    const targetProjectId = box.overrideProjectId || poolState.activeProjectId;
+    const activeProj =
+      poolState.projects.find((p) => p.id === targetProjectId) || poolState.projects[0];
+
+    if (isGroqModel && !poolState.groqApiKey?.trim()) {
+      alert("Please enter your Groq API key in API Settings to use Groq models for Improve Emotion!");
+      onOpenKeys();
+      return;
+    }
+    if (!isGroqModel && !activeProj?.apiKey?.trim()) {
+      alert("Please enter a Gemini API key in API Settings to use Gemini/Gemma for Improve Emotion!");
+      onOpenKeys();
+      return;
+    }
+
+    setImprovingBoxId(boxId);
+    setPartBoxes((prev) =>
+      prev.map((b) => (b.id === boxId ? { ...b, error: null } : b))
+    );
+
+    try {
+      const res = await fetch("/api/improve-emotion", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: box.text,
+          model: emotionModel,
+          groqApiKey: poolState.groqApiKey || "",
+          geminiApiKey: activeProj?.apiKey || "",
+          persona: {
+            name: persona.name,
+            title: persona.title,
+            domain: persona.domain,
+            gender: persona.gender,
+            perceivedAge: persona.perceivedAge,
+            pacingNote: persona.pacingNote,
+            directorPrompt,
+          },
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to improve emotion");
+      }
+
+      const improvedText = String(data.improvedText || "").trim();
+      if (!improvedText) throw new Error("Empty response from emotion enhancer");
+
+      setUndoEmotionMap((prev) => ({ ...prev, [boxId]: box.text }));
+
+      const words = improvedText.trim().split(/\s+/).filter(Boolean).length;
+      setPartBoxes((prev) =>
+        prev.map((b) =>
+          b.id === boxId
+            ? {
+                ...b,
+                text: improvedText,
+                wordCount: words,
+                charCount: improvedText.length,
+                estimatedSeconds: Math.round(words / 2.2),
+              }
+            : b
+        )
+      );
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to improve emotion";
+      setPartBoxes((prev) =>
+        prev.map((b) => (b.id === boxId ? { ...b, error: msg } : b))
+      );
+    } finally {
+      setImprovingBoxId(null);
+    }
+  };
+
+  const handleUndoEmotionBox = (boxId: string) => {
+    const prevText = undoEmotionMap[boxId];
+    if (prevText === undefined) return;
+    const words = prevText.trim().split(/\s+/).filter(Boolean).length;
+    setPartBoxes((prev) =>
+      prev.map((b) =>
+        b.id === boxId
+          ? {
+              ...b,
+              text: prevText,
+              wordCount: words,
+              charCount: prevText.length,
+              estimatedSeconds: Math.round(words / 2.2),
+            }
+          : b
+      )
+    );
+    setUndoEmotionMap((prev) => {
+      const copy = { ...prev };
+      delete copy[boxId];
+      return copy;
+    });
   };
 
   // Batch Generate
@@ -584,34 +863,52 @@ export default function StudioTab({
         throw new Error(data.error || "Mastering failed");
       }
 
+      const masterStage = masterSettings.mode === "raw_wav" ? "raw" : "clean";
+      const masterBaseName = generateStructuredName({ stage: masterStage, persona });
+      const masterExt = masterSettings.mode === "raw_wav" ? "wav" : "mp3";
+      const masterFilename = `${masterBaseName}.${masterExt}`;
+      const masterVaultId = `audio_master_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+      const srtBaseName = data.srtContent
+        ? generateStructuredName({ stage: "srtraw", persona })
+        : undefined;
+      const srtFilename = srtBaseName ? `${srtBaseName}.srt` : undefined;
+      const srtVaultId = srtBaseName
+        ? `srt_master_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+        : undefined;
+
       setMasterProgress("3/3: Mastered audio complete!");
       setMasterResult({
         audioDataUrl: data.audioDataUrl,
         durationSeconds: data.durationSeconds,
         sizeBytes: data.sizeBytes,
-        filename: data.filename,
+        filename: masterFilename,
         srtContent: data.srtContent,
+        srtFilename,
+        vaultId: masterVaultId,
+        srtVaultId,
         filtersApplied: data.filtersApplied,
       });
 
       // Automatically store Master audio & optional SRT in Asset Vault
       try {
-        const firstPartText = partBoxes[0]?.text || "";
-        const masterSmartTitle = generateSmartTitle(firstPartText, `${persona.name} Full Master`);
         await saveAudioToQueue({
-          name: `${masterSmartTitle} (Master)`,
+          id: masterVaultId,
+          name: masterBaseName,
           sourceTab: "studio",
           durationSeconds: data.durationSeconds,
           sizeBytes: data.sizeBytes,
           dataUrl: data.audioDataUrl,
-          format: masterSettings.mode === "raw_wav" ? "wav" : "mp3",
+          format: masterExt,
         });
-        if (data.srtContent) {
+        if (data.srtContent && srtBaseName && srtVaultId) {
           await saveSrtToQueue({
-            name: `${masterSmartTitle}.srt`,
+            id: srtVaultId,
+            name: srtBaseName,
             sourceTab: "studio",
             srtContent: data.srtContent,
             durationSeconds: data.durationSeconds,
+            filename: srtFilename,
           });
         }
       } catch (vaultErr) {
@@ -645,8 +942,8 @@ export default function StudioTab({
         className="hidden"
       />
 
-      {/* Setup: Voice, AI Model, API Project — sabse upar (header se yahan aaya) */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-xl bg-white border border-slate-200 shadow-2xs text-xs">
+      {/* Setup: Voice, TTS Model, Text-to-Text LLM, API Project */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-4 rounded-xl bg-white border border-slate-200 shadow-2xs text-xs">
         <div className="min-w-0">
           <label className="block text-slate-500 font-semibold mb-1">Voice Character</label>
           <div className="flex items-center gap-1.5">
@@ -674,7 +971,7 @@ export default function StudioTab({
 
         <div className="min-w-0">
           <label className="text-slate-500 font-semibold mb-1 flex items-center gap-1">
-            <Cpu className="w-3.5 h-3.5 text-emerald-600" /> AI Model
+            <Cpu className="w-3.5 h-3.5 text-emerald-600" /> TTS Voice Model
           </label>
           <select
             value={poolState.selectedModel}
@@ -688,6 +985,33 @@ export default function StudioTab({
                 {m.name} — {m.badge}
               </option>
             ))}
+          </select>
+        </div>
+
+        <div className="min-w-0">
+          <label className="text-slate-500 font-semibold mb-1 flex items-center gap-1">
+            <Wand2 className="w-3.5 h-3.5 text-amber-600" /> Emotion Text Model
+          </label>
+          <select
+            value={emotionModel}
+            onChange={(e) => setEmotionModel(e.target.value)}
+            className="w-full px-2.5 py-2 rounded-lg bg-slate-50 border border-slate-300 font-medium text-slate-800 focus:outline-none focus:border-amber-500 cursor-pointer"
+            title="Text-to-Text LLM used by Improve Emotion"
+          >
+            <optgroup label="Groq Free Tier (30 RPM • 1K RPD)">
+              {GROQ_TEXT_MODELS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Gemini / Gemma Free Tier">
+              {GEMINI_TEXT_MODELS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </optgroup>
           </select>
         </div>
 
@@ -901,7 +1225,7 @@ export default function StudioTab({
                   .map((b) => ({
                     id: b.id,
                     partNumber: b.partNumber,
-                    title: b.title,
+                    title: getBoxDisplayName(b),
                     dataUrl: b.audioResult!.audioDataUrl,
                     durationSeconds: b.audioResult!.durationSeconds,
                   }));
@@ -921,7 +1245,7 @@ export default function StudioTab({
                 if (single && single.audioResult) {
                   onSendToCleaner(
                     single.audioResult.audioDataUrl,
-                    `${persona.id}_part_${single.partNumber}.wav`
+                    getBoxFilename(single)
                   );
                 }
               }}
@@ -951,14 +1275,30 @@ export default function StudioTab({
               <div className="w-9 h-9 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-700 shrink-0 shadow-2xs">
                 <CheckCircle2 className="w-5 h-5" />
               </div>
-              <div>
-                <div className="flex items-center gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
                   <h4 className="text-sm font-bold text-slate-900">
                     Master Voiceover Audio Ready
                   </h4>
                   <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
                     Master Track
                   </span>
+                </div>
+                <div className="mt-1">
+                  <InlineRename
+                    value={stripFileExtension(masterResult.filename)}
+                    extension={masterResult.filename.endsWith(".wav") ? ".wav" : ".mp3"}
+                    size="sm"
+                    onRename={async (newName) => {
+                      const nextFilename = replaceExtension(masterResult.filename, newName, "mp3");
+                      setMasterResult((prev) =>
+                        prev ? { ...prev, filename: nextFilename } : prev
+                      );
+                      if (masterResult.vaultId) {
+                        await renameAudioInQueue(masterResult.vaultId, newName);
+                      }
+                    }}
+                  />
                 </div>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Duration: <b className="text-slate-800">{Math.round(masterResult.durationSeconds)}s</b> &bull; Size:{" "}
@@ -1140,6 +1480,33 @@ export default function StudioTab({
                   )}
 
                   <button
+                    type="button"
+                    onClick={() => handleImproveEmotionBox(box.id)}
+                    disabled={improvingBoxId === box.id || !box.text.trim()}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 disabled:opacity-50 text-emerald-800 border border-emerald-300 text-xs font-semibold transition-colors cursor-pointer"
+                    title="Enhance script with Gemini 3.8 Emphasis & <...> vocal emotion tags"
+                  >
+                    {improvingBoxId === box.id ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Wand2 className="w-3.5 h-3.5 text-emerald-600" />
+                    )}
+                    <span>{improvingBoxId === box.id ? "Improving..." : "Improve Emotion"}</span>
+                  </button>
+
+                  {undoEmotionMap[box.id] !== undefined && (
+                    <button
+                      type="button"
+                      onClick={() => handleUndoEmotionBox(box.id)}
+                      className="flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-[11px] font-semibold cursor-pointer"
+                      title="Revert to script before Improve Emotion"
+                    >
+                      <Undo2 className="w-3 h-3" />
+                      <span>Undo</span>
+                    </button>
+                  )}
+
+                  <button
                     onClick={() => handleGenerateBox(box.id)}
                     disabled={box.status === "generating"}
                     className={`flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
@@ -1280,20 +1647,28 @@ export default function StudioTab({
               {/* Audio Status Footer & Player */}
               {hasAudio && box.audioResult && (
                 <div className="mt-2.5 pt-2 border-t border-slate-100 space-y-2">
-                  <StudioAudioPlayer
-                    src={box.audioResult.audioDataUrl}
-                    title={`Part ${box.partNumber} - ${box.title}`}
-                    downloadFilename={`part_${box.partNumber}_${persona.id}.wav`}
-                  />
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 pt-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                      <span className="font-medium text-slate-700">Audio Ready ({Math.round(box.audioResult.durationSeconds)}s)</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                      <InlineRename
+                        value={getBoxDisplayName(box)}
+                        extension=".wav"
+                        size="xs"
+                        onRename={(newName) => handleRenameBoxAudio(box, newName)}
+                      />
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-medium text-slate-700">{Math.round(box.audioResult.durationSeconds)}s</span>
                       <span>&bull;</span>
                       <span className="font-mono text-slate-500">{box.audioResult.model}</span>
                     </div>
                   </div>
+
+                  <StudioAudioPlayer
+                    src={box.audioResult.audioDataUrl}
+                    title={getBoxDisplayName(box)}
+                    downloadFilename={getBoxFilename(box)}
+                  />
                 </div>
               )}
 
@@ -1372,7 +1747,7 @@ export default function StudioTab({
                       if (single && single.audioResult) {
                         onSendToCleaner(
                           single.audioResult.audioDataUrl,
-                          `${persona.id}_part_${single.partNumber}.wav`
+                          getBoxFilename(single)
                         );
                       }
                     }}
@@ -1390,7 +1765,7 @@ export default function StudioTab({
                       if (single && single.audioResult) {
                         onSendToTranscribe(
                           single.audioResult.audioDataUrl,
-                          `${persona.id}_part_${single.partNumber}.wav`,
+                          getBoxFilename(single),
                           single.text
                         );
                       }
@@ -1433,7 +1808,7 @@ export default function StudioTab({
                         .map((b) => ({
                           id: b.id,
                           partNumber: b.partNumber,
-                          title: b.title,
+                          title: getBoxDisplayName(b),
                           dataUrl: b.audioResult!.audioDataUrl,
                           durationSeconds: b.audioResult!.durationSeconds,
                         }));
@@ -1641,10 +2016,26 @@ export default function StudioTab({
       {isSrtModalOpen && masterResult?.srtContent && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150">
           <div className="relative w-full max-w-2xl bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[85vh]">
-            <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-slate-100 bg-slate-50/70">
-              <div className="flex items-center gap-2">
-                <FileText className="w-5 h-5 text-amber-600" />
-                <h3 className="font-bold text-base text-slate-900">Generated Subtitles (.SRT)</h3>
+            <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-slate-100 bg-slate-50/70 gap-3">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <FileText className="w-5 h-5 text-amber-600 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-bold text-sm text-slate-900">Generated Subtitles (.SRT)</h3>
+                  <InlineRename
+                    value={stripFileExtension(masterResult.srtFilename || `${persona.id}-srtraw-01.srt`)}
+                    extension=".srt"
+                    size="xs"
+                    onRename={async (newName) => {
+                      const nextSrtFilename = `${newName}.srt`;
+                      setMasterResult((prev) =>
+                        prev ? { ...prev, srtFilename: nextSrtFilename } : prev
+                      );
+                      if (masterResult.srtVaultId) {
+                        await renameSrtInQueue(masterResult.srtVaultId, newName);
+                      }
+                    }}
+                  />
+                </div>
               </div>
               <button
                 onClick={() => setIsSrtModalOpen(false)}
@@ -1677,7 +2068,7 @@ export default function StudioTab({
 
               <a
                 href={`data:text/plain;charset=utf-8,${encodeURIComponent(masterResult.srtContent)}`}
-                download={`${persona.id}_subtitles.srt`}
+                download={masterResult.srtFilename || `${persona.id}-srtraw-01.srt`}
                 className="flex items-center gap-1 px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs"
               >
                 <Download className="w-3.5 h-3.5" />

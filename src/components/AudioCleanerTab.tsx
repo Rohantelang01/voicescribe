@@ -23,8 +23,19 @@ import {
 } from "lucide-react";
 import { dataUrlToFile } from "@/lib/pipeline-store";
 import { numberedTitle, useFeatureTitles } from "@/lib/feature-titles";
-import { saveAudioToQueue, getLatestAudioByTab } from "@/lib/audio-storage";
+import {
+  saveAudioToQueue,
+  getLatestAudioByTab,
+  renameAudioInQueue,
+} from "@/lib/audio-storage";
+import { PersonaConfig } from "@/lib/personas";
+import {
+  generateStructuredName,
+  replaceExtension,
+  stripFileExtension,
+} from "@/lib/file-naming";
 import StudioAudioPlayer from "@/components/StudioAudioPlayer";
+import InlineRename from "@/components/InlineRename";
 
 export interface AudioCleanerPreset {
   id: string;
@@ -185,6 +196,7 @@ export const CLEANER_PRESETS: AudioCleanerPreset[] = [
 interface AudioCleanerTabProps {
   initialFile?: File | null;
   initialSourceLabel?: string | null;
+  activePersona?: PersonaConfig;
   onSendToTranscribe?: (file: File) => void;
   onOpenHistory?: () => void;
 }
@@ -192,6 +204,7 @@ interface AudioCleanerTabProps {
 export default function AudioCleanerTab({
   initialFile,
   initialSourceLabel,
+  activePersona,
   onSendToTranscribe,
   onOpenHistory,
 }: AudioCleanerTabProps) {
@@ -231,6 +244,7 @@ export default function AudioCleanerTab({
     filtersApplied: string[];
     format?: string;
     presetUsed?: string;
+    vaultId?: string;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -251,12 +265,46 @@ export default function AudioCleanerTab({
             format: cached.format,
             filtersApplied: ["Restored from local session storage (IndexedDB)"],
             presetUsed: cached.presetUsed,
+            vaultId: cached.id,
           });
         }
       }
     }
     restoreCachedAudio();
   }, [initialFile]);
+
+  // Keep cleaned result synced if renamed from Asset Vault
+  useEffect(() => {
+    const handler = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ kind: "audio" | "srt"; id: string; name: string }>).detail;
+      if (!detail || detail.kind !== "audio") return;
+      setCleanedResult((prev) =>
+        prev && prev.vaultId === detail.id
+          ? {
+              ...prev,
+              filename: replaceExtension(prev.filename, detail.name, prev.format || outputFormat),
+            }
+          : prev
+      );
+    };
+    window.addEventListener("vault-item-renamed", handler);
+    return () => window.removeEventListener("vault-item-renamed", handler);
+  }, [outputFormat]);
+
+  // Clear cleaned result if deleted or cleared in Asset Vault
+  useEffect(() => {
+    const handler = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ all: boolean; id?: string }>).detail;
+      if (!detail) return;
+      if (detail.all) {
+        setCleanedResult(null);
+      } else if (detail.id) {
+        setCleanedResult((prev) => (prev && prev.vaultId === detail.id ? null : prev));
+      }
+    };
+    window.addEventListener("vault-audio-deleted", handler);
+    return () => window.removeEventListener("vault-audio-deleted", handler);
+  }, []);
 
   // Apply initial preset values
   const applyPreset = (preset: AudioCleanerPreset) => {
@@ -332,17 +380,31 @@ export default function AudioCleanerTab({
         throw new Error(data.error || "Failed to enhance audio");
       }
 
-      setCleanedResult(data);
+      const cleanBaseName = generateStructuredName({
+        stage: "clean",
+        persona: activePersona,
+        sourceFilename: selectedFile?.name,
+      });
+      const ext = data.format || outputFormat;
+      const cleanFilename = `${cleanBaseName}.${ext}`;
+      const vaultId = `audio_clean_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+      setCleanedResult({
+        ...data,
+        filename: cleanFilename,
+        vaultId,
+      });
 
       // Save to IndexedDB Queue (Max 20 Audio Items FIFO)
       try {
         await saveAudioToQueue({
-          name: data.filename.replace(/\.[^/.]+$/, ""),
+          id: vaultId,
+          name: cleanBaseName,
           sourceTab: "cleaner",
           durationSeconds: data.durationSeconds,
           sizeBytes: data.cleanedSizeBytes,
           dataUrl: data.audioDataUrl,
-          format: data.format || outputFormat,
+          format: ext,
           presetUsed: activePresetId,
         });
       } catch (storageErr) {
@@ -917,12 +979,32 @@ export default function AudioCleanerTab({
                   <div className="w-9 h-9 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-700 shrink-0 shadow-2xs">
                     <CheckCircle2 className="w-5 h-5" />
                   </div>
-                  <div>
-                    <div className="flex items-center gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <h4 className="text-sm font-bold text-slate-900">Vocal Mastering Complete</h4>
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
                         Vault Saved
                       </span>
+                    </div>
+                    <div className="mt-1">
+                      <InlineRename
+                        value={stripFileExtension(cleanedResult.filename)}
+                        extension={`.${cleanedResult.format || outputFormat}`}
+                        size="sm"
+                        onRename={async (newName) => {
+                          const nextFilename = replaceExtension(
+                            cleanedResult.filename,
+                            newName,
+                            cleanedResult.format || outputFormat
+                          );
+                          setCleanedResult((prev) =>
+                            prev ? { ...prev, filename: nextFilename } : prev
+                          );
+                          if (cleanedResult.vaultId) {
+                            await renameAudioInQueue(cleanedResult.vaultId, newName);
+                          }
+                        }}
+                      />
                     </div>
                     <p className="text-xs text-slate-500 mt-0.5">
                       Duration: <b className="text-slate-800">{Math.round(cleanedResult.durationSeconds)}s</b> &bull; Format:{" "}

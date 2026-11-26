@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Image from "next/image";
-import { Mic, FileText, Sparkles, Merge, Key, Scissors, Pencil, ChevronRight } from "lucide-react";
+import { Mic, FileText, Sparkles, Merge, Key, Scissors, Pencil, ChevronRight, Bot } from "lucide-react";
 import {
   FEATURE_NUMBER,
   FEATURE_ORDER,
@@ -14,7 +14,7 @@ import {
   type FeatureTabId,
 } from "@/lib/feature-titles";
 
-export type ActiveTab = "studio" | "transcribe" | "cleaner" | "merger" | "srt-cleaner";
+export type ActiveTab = "studio" | "transcribe" | "cleaner" | "merger" | "srt-cleaner" | "chat-test";
 
 interface HeaderProps {
   activeTab: ActiveTab;
@@ -39,6 +39,7 @@ export default function Header({
     cleaner: <Sparkles className="w-4 h-4" />,
     transcribe: <FileText className="w-4 h-4" />,
     "srt-cleaner": <Scissors className="w-4 h-4" />,
+    "chat-test": <Bot className="w-4 h-4" />,
   };
   const tabs: { id: ActiveTab; label: string; icon: React.ReactNode }[] = FEATURE_ORDER.map(
     (id) => ({ id: id as ActiveTab, label: numberedTitle(titles, id), icon: icons[id] })

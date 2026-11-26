@@ -1,34 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GEMINI_VOICES, parsePersonaMap, PersonaConfig } from "@/lib/personas";
+import {
+  GROQ_MODEL_CHAIN,
+  resolveGeminiTextModel,
+  callGeminiGenerateText,
+} from "@/lib/gemini-text-models";
 
 export const maxDuration = 60;
 
-const GROQ_CHAIN = ["openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"];
-
-const GEMINI_TEXT_MODELS = new Set([
-  "gemini-2.5-flash",
-  "gemini-2.5-flash-lite",
-  "gemini-3-flash",
-  "gemini-3.1-flash-lite",
-  "gemini-3.5-flash",
-  "gemini-3.5-flash-lite",
-  "gemini-3.6-flash",
-  "gemini-3.7-flash",
-  "gemini-3.8-flash",
-]);
-
 const VOICE_LINES = GEMINI_VOICES.map((v) => `- ${v.name} (${v.gender}) — ${v.tone}`).join("\n");
 
-const SYSTEM = `You design dynamic AI voiceover characters for VoiceScribe (Gemini TTS studio). The user describes the character in 1-2 lines — you decide everything else sensibly with authentic Indian character naming and genre styling.
+const SYSTEM = `You design dynamic AI voiceover characters for VoiceScribe (Gemini 3.8 Flash TTS studio). The user describes the character in 1-2 lines — you decide everything else sensibly with authentic Indian character naming and genre styling.
 
 OUTPUT: ONLY raw JSON (no fences, no explanation), EXACTLY this shape with one unique key:
-{"persona_<name><timestamp>": {"id": same key, "name": ..., "title": ..., "domain": ..., "gender": "Female"|"Male", "perceivedAge": "25" (string), "avatarEmoji": "...", "baseVoice": ONE name from VOICE LIST (exact spelling), "pacingNote": "... (~145 WPM)", "directorPrompt": "Speaker: ...\\nGenre: ...\\n\\nVocal Tone & Timbre: ...\\n\\nPacing & Rhythm: ...\\n\\nEnergy & Emotion: ...\\n\\nLanguage & Multilingual Adaptation:\\n- Universal Multilingual Capability: Dynamically adapts to the input transcript language (English, Hindi, Hinglish, regional Indian languages, or global languages) with authentic native pronunciation and fluency while maintaining this character's signature tone.\\n\\nConsistency Lock: ...", "templates": [{"id": "template_...", "title": ..., "topic": ..., "text": "2-4 lines sample script"}], "isBuiltIn": false}}
+{"persona_<name><timestamp>": {"id": same key, "name": ..., "title": ..., "domain": ..., "gender": "Female"|"Male", "perceivedAge": "25" (string), "avatarEmoji": "...", "baseVoice": ONE name from VOICE LIST (exact spelling), "pacingNote": "... (~145 WPM)", "directorPrompt": "1-3 concise descriptive sentences for Gemini 3.8 speechMetadata.style (acting emotion, vocal timbre/pitch, accent vibe, pace ~WPM, pause style).", "templates": [{"id": "template_...", "title": ..., "topic": ..., "text": "2-4 lines verbatim sample script (only spoken words + optional <short pause>, <breath>, <laugh>, <sigh> angle-bracket tags)"}], "isBuiltIn": false}}
 
 RULES:
 1. baseVoice MUST be exactly one name from VOICE LIST. gender must match it.
-2. Character names should be authentic Indian names (e.g. Arya, Kabir, Ananya, Rahul, Meera, Vikram, Dev, Priya, Aarav).
-3. MULTILINGUAL & INPUT-ADAPTIVE: The character MUST dynamically adapt to whatever language the user feeds in. The directorPrompt MUST include the "Language & Multilingual Adaptation" section ensuring native fluency in any language.
-4. perceivedAge is a string. No avatarUrl. No extra fields. Valid JSON only.
+2. Character names should be authentic Indian names (e.g. Arya, Leo, Gyan, Kabir, Ananya, Rahul, Meera, Vikram, Dev, Priya).
+3. GEMINI 3.8 STYLE: Keep directorPrompt concise and descriptive (it feeds directly into speechMetadata.style — do NOT include "Speaker:", "Consistency Lock:", or multi-paragraph boilerplate).
+4. VERBATIM TEXT: templates[].text is spoken verbatim by Gemini 3.8. NEVER include square-bracket tags [...] or parenthetical stage directions (...) inside text; use only angle-bracket tags like <short pause> if needed.
+5. perceivedAge is a string. No avatarUrl. No extra fields. Valid JSON only.
 
 VOICE LIST:
 ${VOICE_LINES}`;
@@ -54,27 +46,18 @@ async function callGroq(apiKey: string, model: string, user: string): Promise<st
   return (d.choices?.[0]?.message?.content || "").trim();
 }
 
-async function callGemini(apiKey: string, model: string, user: string): Promise<string> {
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: SYSTEM }] },
-        contents: [{ parts: [{ text: user }] }],
-        generationConfig: { temperature: 0.5 },
-      }),
-    }
-  );
-  if (!res.ok) {
-    const e = await res.json().catch(() => ({}));
-    throw new Error(e?.error?.message || `Gemini ${model} failed (${res.status})`);
-  }
-  const d = await res.json();
-  const t =
-    d.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p?.text || "").join("\n").trim() || "";
-  return t.replace(/^```[a-z]*\n?/i, "").replace(/```$/i, "").trim();
+async function callGemini(apiKey: string, model: string, user: string): Promise<{ text: string; model: string }> {
+  const res = await callGeminiGenerateText({
+    apiKey,
+    model,
+    systemPrompt: SYSTEM,
+    messages: [{ role: "user", content: user }],
+    temperature: 0.5,
+  });
+  return {
+    text: res.text.replace(/^```[a-z]*\n?/i, "").replace(/```$/i, "").trim(),
+    model: res.model,
+  };
 }
 
 export async function POST(req: NextRequest) {
@@ -101,9 +84,9 @@ export async function POST(req: NextRequest) {
     let out = "";
     let usedModel = "";
     if (provider === "groq") {
-      const chain = [body.model, ...GROQ_CHAIN].filter(Boolean).filter((m, i, a) => a.indexOf(m) === i);
+      const chain = [body.model, ...GROQ_MODEL_CHAIN].filter(Boolean).filter((m, i, a) => a.indexOf(m) === i);
       let lastErr = "";
-      for (const m of chain.length ? chain : GROQ_CHAIN) {
+      for (const m of chain.length ? chain : GROQ_MODEL_CHAIN) {
         try {
           out = await callGroq(groqApiKey, m, user);
           if (out) {
@@ -118,10 +101,11 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: `AI generate fail: ${lastErr}` }, { status: 502 });
       }
     } else {
-      const model = GEMINI_TEXT_MODELS.has(body.model) ? body.model : "gemini-3.1-flash-lite";
+      const model = resolveGeminiTextModel(body.model || "gemini-3.1-flash-lite");
       try {
-        out = await callGemini(geminiApiKey, model, user);
-        usedModel = model;
+        const res = await callGemini(geminiApiKey, model, user);
+        out = res.text;
+        usedModel = res.model;
       } catch (e) {
         return NextResponse.json(
           { error: e instanceof Error ? e.message : "Gemini generate fail" },

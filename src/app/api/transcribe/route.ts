@@ -142,23 +142,10 @@ CRITICAL NON-NEGOTIABLE RULES:
  * - Flash multimodal models: audio + SRT prompt seedha generateContent par kaam karte hain.
  * Legacy gemini-1.5-flash retired hai → 2.5-flash-lite par map hota hai.
  */
-const GEMINI_FLASH_MODELS = new Set([
-  "gemini-2.5-flash",
-  "gemini-2.5-flash-lite",
-  "gemini-3-flash",
-  "gemini-3.1-flash-lite",
-  "gemini-3.5-flash",
-  "gemini-3.5-flash-lite",
-  "gemini-3.6-flash",
-  "gemini-3.7-flash",
-  "gemini-3.8-flash",
-]);
+import { resolveGeminiAudioModel } from "@/lib/gemini-text-models";
 
 function resolveGeminiModel(engine: string): string {
-  if (engine === "gemini-3.5-transcribe") return "gemini-3.5-transcribe";
-  if (engine === "gemini-1.5-flash") return "gemini-2.5-flash-lite"; // retired → closest quota model
-  if (GEMINI_FLASH_MODELS.has(engine)) return engine;
-  return "gemini-3.1-flash-lite"; // highest quota (15 RPM / 500 RPD) fallback
+  return resolveGeminiAudioModel(engine);
 }
 
 /**

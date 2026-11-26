@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { parseSrtCues, cuesToSrt, enforceSrtLimits } from "@/lib/srt-chunker";
+import {
+  GROQ_MODEL_CHAIN,
+  resolveGeminiTextModel,
+  callGeminiGenerateText,
+} from "@/lib/gemini-text-models";
 
 export const maxDuration = 120;
 
@@ -11,32 +16,6 @@ export type TransformTask =
   | "clean"
   | "captions"
   | "custom";
-
-/** Groq text models — user ke free tier me sirf ye hain (Llama access nahi hai).
- * Pehla = requested, baaki fallback. */
-const GROQ_CHAIN = [
-  "openai/gpt-oss-20b",
-  "openai/gpt-oss-120b",
-  "qwen/qwen3.8-27b",
-];
-
-/** Gemini text models (user quota wale). */
-const GEMINI_TEXT_MODELS = new Set([
-  "gemini-2.5-flash",
-  "gemini-2.5-flash-lite",
-  "gemini-3-flash",
-  "gemini-3.1-flash-lite",
-  "gemini-3.5-flash",
-  "gemini-3.5-flash-lite",
-  "gemini-3.6-flash",
-  "gemini-3.7-flash",
-  "gemini-3.8-flash",
-]);
-
-function resolveGeminiTextModel(model: string): string {
-  if (GEMINI_TEXT_MODELS.has(model)) return model;
-  return "gemini-3.1-flash-lite";
-}
 
 function taskInstruction(task: TransformTask, customInstruction: string, hasScript: boolean): string {
   const scriptLine = hasScript
@@ -104,35 +83,19 @@ async function callGeminiText(
   model: string,
   system: string,
   user: string
-): Promise<string> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-  let res: Response;
-  try {
-    res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: system }] },
-        contents: [{ parts: [{ text: user }] }],
-        generationConfig: { temperature: 0.2 },
-      }),
-      signal: AbortSignal.timeout(60000),
-    });
-  } catch (e) {
-    if (e instanceof Error && e.name === "TimeoutError") {
-      throw new Error(`Gemini ${model} timed out after 60s (batch stuck)`);
-    }
-    throw e;
-  }
-  if (!res.ok) {
-    const errJson = await res.json().catch(() => ({}));
-    const msg: string = errJson?.error?.message || `Gemini ${model} failed (${res.status})`;
-    throw new Error(res.status === 429 ? `${msg}. Quota exceeded — please retry later or choose another model.` : msg);
-  }
-  const data = await res.json();
-  const text =
-    data.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p?.text || "").join("\n").trim() || "";
-  return text.replace(/^```[a-z]*\n?/i, "").replace(/```$/i, "").trim();
+): Promise<{ text: string; model: string }> {
+  const res = await callGeminiGenerateText({
+    apiKey,
+    model,
+    systemPrompt: system,
+    messages: [{ role: "user", content: user }],
+    temperature: 0.2,
+    timeoutMs: 60000,
+  });
+  return {
+    text: res.text.replace(/^```[a-z]*\n?/i, "").replace(/```$/i, "").trim(),
+    model: res.model,
+  };
 }
 
 /** "12|subtitle text" lines me se id->text map nikalo. */
@@ -204,7 +167,7 @@ STRICT OUTPUT RULES:
 
     const groqModels =
       provider === "groq"
-        ? [body.model, ...GROQ_CHAIN].filter(Boolean).filter((m, i, a) => a.indexOf(m) === i)
+        ? [body.model, ...GROQ_MODEL_CHAIN].filter(Boolean).filter((m, i, a) => a.indexOf(m) === i)
         : [];
     const geminiModel = resolveGeminiTextModel(body.model || "gemini-3.1-flash-lite");
 
@@ -240,7 +203,7 @@ STRICT OUTPUT RULES:
                 controller.close();
                 return;
               }
-              for (const m of groqModels.length ? groqModels : GROQ_CHAIN) {
+              for (const m of groqModels.length ? groqModels : GROQ_MODEL_CHAIN) {
                 attemptModel = m;
                 send(controller, { type: "progress", batch: bi + 1, of: batches.length, model: m, identity });
                 try {
@@ -262,8 +225,9 @@ STRICT OUTPUT RULES:
               attemptModel = geminiModel;
               send(controller, { type: "progress", batch: bi + 1, of: batches.length, model: geminiModel, identity });
               try {
-                out = await callGeminiText(geminiApiKey, geminiModel, system, user);
-                usedModel = geminiModel;
+                const res = await callGeminiText(geminiApiKey, geminiModel, system, user);
+                out = res.text;
+                usedModel = res.model;
               } catch (e) {
                 lastErr = e instanceof Error ? e.message : String(e);
               }

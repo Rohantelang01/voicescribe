@@ -11,6 +11,7 @@ import AudioToSrtTab from "@/components/AudioToSrtTab";
 import AudioCleanerTab from "@/components/AudioCleanerTab";
 import AudioMergerTab from "@/components/AudioMergerTab";
 import SrtCleanerTab from "@/components/SrtCleanerTab";
+import ModelTestChatTab from "@/components/ModelTestChatTab";
 import { TTSPoolState, loadTTSPoolState } from "@/lib/tts-projects";
 import {
   PersonaConfig,
@@ -25,7 +26,7 @@ import {
   loadPipelineSession,
 } from "@/lib/pipeline-persist";
 
-const VALID_TABS: ActiveTab[] = ["studio", "merger", "cleaner", "transcribe", "srt-cleaner"];
+const VALID_TABS: ActiveTab[] = ["studio", "merger", "cleaner", "transcribe", "srt-cleaner", "chat-test"];
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("studio");
@@ -62,6 +63,7 @@ export default function Home() {
   const [pipelineAudioFile, setPipelineAudioFile] = useState<File | null>(null);
   const [pipelineAudioSource, setPipelineAudioSource] = useState<string | null>(null);
   const [pipelineSrt, setPipelineSrt] = useState<string | null>(null);
+  const [pipelineSrtName, setPipelineSrtName] = useState<string | null>(null);
   // SRT Cleaner bundle: exact script (studio se aaye to auto, warna user paste karega)
   const [pipelineScript, setPipelineScript] = useState<string | null>(null);
   const [pipelineScriptLabel, setPipelineScriptLabel] = useState<string | null>(null);
@@ -129,6 +131,33 @@ export default function Home() {
     if (!loadedPersonas[activePersonaId]) {
       setActivePersonaId(Object.keys(loadedPersonas)[0] || DEFAULT_PERSONA_ID);
     }
+  }, []);
+
+  // Clear active pipeline handoffs when Vault Audios / SRTs are cleared
+  useEffect(() => {
+    const onAudioCleared = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ all: boolean }>).detail;
+      if (detail?.all) {
+        setPipelineVoiceoverParts([]);
+        setPipelineAudioFile(null);
+        setPipelineAudioSource(null);
+        setPipelineSrtAudio(null);
+        setPipelineSrtAudioLabel(null);
+      }
+    };
+    const onSrtCleared = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ all: boolean }>).detail;
+      if (detail?.all) {
+        setPipelineSrt(null);
+        setPipelineSrtName(null);
+      }
+    };
+    window.addEventListener("vault-audio-deleted", onAudioCleared);
+    window.addEventListener("vault-srt-deleted", onSrtCleared);
+    return () => {
+      window.removeEventListener("vault-audio-deleted", onAudioCleared);
+      window.removeEventListener("vault-srt-deleted", onSrtCleared);
+    };
   }, []);
 
   if (!poolState) {
@@ -216,10 +245,11 @@ export default function Home() {
         <LeftSidebarVault
           currentActiveTab={activeTab}
           onLoadAudioToTab={(item, targetTab) => {
+            const filename = `${item.name}.${item.format || "mp3"}`;
             if (targetTab === "cleaner") {
-              handleSendAudioToCleaner(item.dataUrl, `${item.name}.mp3`);
+              handleSendAudioToCleaner(item.dataUrl, filename);
             } else if (targetTab === "transcribe") {
-              handleSendAudioToTranscribe(item.dataUrl, `${item.name}.mp3`);
+              handleSendAudioToTranscribe(item.dataUrl, filename);
             } else if (targetTab === "merger") {
               setActiveTab("merger");
             }
@@ -227,9 +257,11 @@ export default function Home() {
           onLoadSrtToTab={(item, targetTab) => {
             if (targetTab === "transcribe") {
               setPipelineSrt(item.srtContent);
+              setPipelineSrtName(item.name);
               setActiveTab("transcribe");
             } else if (targetTab === "srt-cleaner") {
               setPipelineSrt(item.srtContent);
+              setPipelineSrtName(item.name);
               setActiveTab("srt-cleaner");
             }
           }}
@@ -257,6 +289,7 @@ export default function Home() {
           <div className={activeTab === "merger" ? "" : "hidden"}>
             <AudioMergerTab
               initialVoiceoverParts={pipelineVoiceoverParts}
+              activePersona={activePersona}
               onSendToCleaner={handleSendAudioToCleaner}
               onSendToTranscribe={handleSendAudioToTranscribe}
             />
@@ -266,6 +299,7 @@ export default function Home() {
             <AudioCleanerTab
               initialFile={pipelineAudioFile}
               initialSourceLabel={pipelineAudioSource}
+              activePersona={activePersona}
               onSendToTranscribe={handleSendAudioToTranscribe}
               onOpenHistory={() => setIsHistoryModalOpen(true)}
             />
@@ -275,9 +309,11 @@ export default function Home() {
             <AudioToSrtTab
               poolState={poolState}
               onOpenKeys={() => setIsKeyModalOpen(true)}
+              activePersona={activePersona}
               initialFile={pipelineAudioFile}
               initialSourceLabel={pipelineAudioSource}
               initialSrt={pipelineSrt}
+              initialSrtName={pipelineSrtName}
               initialScript={pipelineScript}
               onSendToSrtCleaner={handleSendSrtToCleaner}
               onManualFileSelect={handleClearCleanerScript}
@@ -288,13 +324,22 @@ export default function Home() {
             <SrtCleanerTab
               poolState={poolState}
               onOpenKeys={() => setIsKeyModalOpen(true)}
+              activePersona={activePersona}
               initialSrt={pipelineSrt}
+              initialSrtName={pipelineSrtName}
               initialAudioFile={pipelineSrtAudio}
               initialAudioLabel={pipelineSrtAudioLabel}
               initialScript={pipelineScript}
               initialScriptLabel={pipelineScriptLabel}
               onClearScript={handleClearCleanerScript}
               onStartNewProject={() => setActiveTab("studio")}
+            />
+          </div>
+
+          <div className={activeTab === "chat-test" ? "" : "hidden"}>
+            <ModelTestChatTab
+              poolState={poolState}
+              onOpenKeys={() => setIsKeyModalOpen(true)}
             />
           </div>
         </main>

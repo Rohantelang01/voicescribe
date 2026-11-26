@@ -6,7 +6,13 @@
 // ─────────────────────────────────────────────────────────────
 import { useSyncExternalStore } from "react";
 
-export type FeatureTabId = "studio" | "merger" | "cleaner" | "transcribe" | "srt-cleaner";
+export type FeatureTabId =
+  | "studio"
+  | "merger"
+  | "cleaner"
+  | "transcribe"
+  | "srt-cleaner"
+  | "chat-test";
 
 export const FEATURE_ORDER: FeatureTabId[] = [
   "studio",
@@ -14,6 +20,7 @@ export const FEATURE_ORDER: FeatureTabId[] = [
   "cleaner",
   "transcribe",
   "srt-cleaner",
+  "chat-test",
 ];
 
 /** Pipeline order number (header + numbered buttons me prefix) */
@@ -23,6 +30,7 @@ export const FEATURE_NUMBER: Record<FeatureTabId, number> = {
   cleaner: 3,
   transcribe: 4,
   "srt-cleaner": 5,
+  "chat-test": 6,
 };
 
 export const DEFAULT_FEATURE_TITLES: Record<FeatureTabId, string> = {
@@ -31,6 +39,7 @@ export const DEFAULT_FEATURE_TITLES: Record<FeatureTabId, string> = {
   cleaner: "Audio Cleaner",
   transcribe: "Audio to SRT",
   "srt-cleaner": "SRT Cleaner",
+  "chat-test": "Model Tester",
 };
 
 const LS_KEY = "voicescribe.featureTitles.v1";
