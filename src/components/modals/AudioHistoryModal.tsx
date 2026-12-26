@@ -22,8 +22,8 @@ import {
   deleteAudioFromQueue,
   clearAudioQueue,
 } from "@/lib/audio-storage";
-import StudioAudioPlayer from "@/components/StudioAudioPlayer";
-import InlineRename from "@/components/InlineRename";
+import StudioAudioPlayer from "@/components/ui/StudioAudioPlayer";
+import InlineRename from "@/components/ui/InlineRename";
 import { useFeatureTitles } from "@/lib/feature-titles";
 
 interface AudioHistoryModalProps {
@@ -85,21 +85,21 @@ export default function AudioHistoryModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-white rounded-2xl max-w-2xl w-full border border-slate-200 shadow-2xl flex flex-col max-h-[85vh] overflow-hidden">
+      <div className="bg-white dark:bg-[#181e28] rounded-2xl max-w-2xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col max-h-[85vh] overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800/70 bg-slate-50/50 dark:bg-[#12161e]/50">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
               <History className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <span>Local Audio Stack History</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold font-mono">
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 font-semibold font-mono">
                   {items.length} / 20 Audios
                 </span>
               </h3>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 IndexedDB Safe Queue: Purges automatically after 20 audios so browser storage stays clean.
               </p>
             </div>
@@ -109,7 +109,7 @@ export default function AudioHistoryModal({
             {items.length > 0 && (
               <button
                 onClick={handleClearAll}
-                className="text-xs text-rose-600 hover:text-rose-700 font-medium px-2 py-1 rounded hover:bg-rose-50 transition-colors cursor-pointer"
+                className="text-xs text-rose-600 dark:text-rose-400 hover:text-rose-700 font-medium px-2 py-1 rounded hover:bg-rose-50 dark:hover:bg-rose-500/15 transition-colors cursor-pointer"
                 title="Clear history"
               >
                 Clear All
@@ -117,7 +117,7 @@ export default function AudioHistoryModal({
             )}
             <button
               onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -129,7 +129,7 @@ export default function AudioHistoryModal({
           {items.length === 0 ? (
             <div className="text-center py-12 text-slate-400">
               <HardDrive className="w-10 h-10 mx-auto mb-2.5 text-slate-300 stroke-[1.2]" />
-              <p className="text-xs font-semibold text-slate-600">No saved audio yet</p>
+              <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">No saved audio yet</p>
               <p className="text-[11px] text-slate-400 mt-1">
                 Audio generated in Studio, merged, or enhanced in Audio Cleaner will automatically persist here.
               </p>
@@ -144,17 +144,17 @@ export default function AudioHistoryModal({
               return (
                 <div
                   key={item.id}
-                  className="p-3.5 rounded-xl border border-slate-200 bg-white hover:border-amber-300 transition-all space-y-2 shadow-2xs"
+                  className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#181e28] hover:border-amber-300 transition-all space-y-2 shadow-2xs"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2 min-w-0 flex-1">
                       <span
                         className={`text-[9px] uppercase px-1.5 py-0.5 rounded font-bold shrink-0 ${
                           item.sourceTab === "cleaner"
-                            ? "bg-emerald-100 text-emerald-800"
+                            ? "bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300"
                             : item.sourceTab === "merger"
-                            ? "bg-purple-100 text-purple-800"
-                            : "bg-amber-100 text-amber-800"
+                            ? "bg-purple-100 dark:bg-purple-500/20 text-purple-800 dark:text-purple-300"
+                            : "bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300"
                         }`}
                       >
                         {item.sourceTab}
@@ -197,7 +197,7 @@ export default function AudioHistoryModal({
                             onSelectForCleaner(item.dataUrl, `${item.name}.${item.format}`);
                             onClose();
                           }}
-                          className="flex items-center gap-1 text-[11px] font-bold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 px-2 py-0.5 rounded border border-amber-200 cursor-pointer"
+                          className="flex items-center gap-1 text-[11px] font-bold text-amber-700 dark:text-amber-300 hover:text-amber-800 bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/25 px-2 py-0.5 rounded border border-amber-200 dark:border-amber-500/30 cursor-pointer"
                         >
                           <Sparkles className="w-3 h-3 text-amber-600" />
                           <span>Send to {ft.cleaner}</span>
@@ -210,9 +210,9 @@ export default function AudioHistoryModal({
                             onSelectForTranscribe(item.dataUrl, `${item.name}.${item.format}`);
                             onClose();
                           }}
-                          className="flex items-center gap-1 text-[11px] font-bold text-slate-700 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 px-2 py-0.5 rounded border border-slate-300 cursor-pointer"
+                          className="flex items-center gap-1 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:text-slate-800 dark:hover:text-slate-100 bg-slate-100 dark:bg-[#1e2633] hover:bg-slate-200 dark:hover:bg-slate-700 px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 cursor-pointer"
                         >
-                          <FileText className="w-3 h-3 text-slate-600" />
+                          <FileText className="w-3 h-3 text-slate-600 dark:text-slate-300" />
                           <span>Send to {ft.transcribe}</span>
                         </button>
                       )}

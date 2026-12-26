@@ -12,6 +12,7 @@ export interface PipelineTextSnapshot {
   srtAudioType: string | null;
   script: string | null;
   scriptLabel: string | null;
+  linkId?: string | null;
   audioSource: string | null;
   audioName: string | null;
   audioType: string | null;

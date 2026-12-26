@@ -8,18 +8,20 @@
  *   - Cleaned audio    : arya-clean-04-hs2
  *   - Raw SRT          : arya-srtraw-01-h4r
  *   - Cleaned SRT      : arya-srtclean-02-h2d
+ *   - Voiceline text   : arya-txt-01-H2c
  */
 
-export type FileStage = "raw" | "merger" | "clean" | "srtraw" | "srtclean";
-export type MediaKind = "audio" | "srt";
+export type FileStage = "raw" | "merger" | "clean" | "srtraw" | "srtclean" | "txt";
+export type MediaKind = "audio" | "srt" | "text";
 
 const SEQ_STORAGE_KEYS: Record<MediaKind, string> = {
   audio: "voicescribe.seq.audio.v1",
   srt: "voicescribe.seq.srt.v1",
+  text: "voicescribe.seq.text.v1",
 };
 
 const CODE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-const STRUCTURED_RE = /^([a-z0-9]+)-(raw|merger|clean|srtraw|srtclean)-(\d{2})-([A-Za-z0-9]{3})(?:\.[^.]+)?$/i;
+const STRUCTURED_RE = /^([a-z0-9]+)-(raw|merger|clean|srtraw|srtclean|txt)-(\d{2})-([A-Za-z0-9]{3})(?:\.[^.]+)?$/i;
 const HONORIFICS = new Set(["prof", "dr", "mr", "ms", "mrs", "sir", "madam", "shri", "smt"]);
 
 export function stripFileExtension(name: string): string {
@@ -42,6 +44,7 @@ export function replaceExtension(filename: string, newBaseName: string, defaultE
 }
 
 export function getMediaKindForStage(stage: FileStage): MediaKind {
+  if (stage === "txt") return "text";
   return stage === "srtraw" || stage === "srtclean" ? "srt" : "audio";
 }
 
@@ -135,6 +138,12 @@ export function randomCode3(): string {
   return out;
 }
 
+export function createLinkId(): string {
+  const prefix = randomCode3().toUpperCase();
+  const suffix = Date.now().toString(36).slice(-4).toUpperCase();
+  return `${prefix}-${suffix}`;
+}
+
 /**
  * Generates a structured filename base (without extension), e.g.:
  *   arya-raw-02-H2c
@@ -142,6 +151,7 @@ export function randomCode3(): string {
  *   arya-clean-04-hs2
  *   arya-srtraw-01-h4r
  *   arya-srtclean-02-h2d
+ *   arya-txt-01-H2c
  */
 export function generateStructuredName(params: {
   stage: FileStage;

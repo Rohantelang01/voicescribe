@@ -19,6 +19,16 @@ export interface GeminiTextModelInfo {
 
 export const GEMINI_TEXT_MODELS: readonly GeminiTextModelInfo[] = [
   {
+    id: "gemini-helium",
+    name: "Gemini Helium",
+    rpm: 5,
+    tpm: "250K",
+    rpd: "20",
+    badge: "Top Tier",
+    label: "Gemini Helium (5 RPM • 20 RPD • Top Capability)",
+    supportsAudioInput: true,
+  },
+  {
     id: "gemini-4-hydrogen",
     name: "Gemini 4 Hydrogen",
     rpm: 5,

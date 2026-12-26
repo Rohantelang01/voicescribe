@@ -276,9 +276,14 @@ The app interface will open without keys, but transcription and TTS features req
 
 ## 4. Sanity Check ✅
 
-1. Verify that all 5 tool tabs load: **1. Voiceover Studio, 2. Audio Merger, 3. Audio Cleaner, 4. Audio to SRT, 5. SRT Cleaner**.
-2. Go to **4. Audio to SRT**, upload a short audio clip, and transcribe with `Groq Whisper Large v3 Turbo`.
-3. Verify that your transcription appears in the **Vault** in the left sidebar and persists after page refresh.
+1. Verify that the workspace tabs load: **Voiceover Studio**, **Audio Merger**, **Audio Cleaner**, **Audio to SRT**, **SRT Cleaner**, and **Model Test Chat**, plus the **Profile** studio page (`/profile`).
+2. Toggle between **Dark** and **Light** modes using the theme button in the top bar.
+3. Go to **Audio to SRT**, upload a short audio clip, and transcribe with `Groq Whisper Large v3 Turbo`.
+4. Verify that your transcription appears in the **Asset Vault** in the left sidebar and persists after page refresh.
+5. *(Optional)* Run the automated tests to confirm local FFmpeg and helpers work:
+   ```bash
+   node --test tests/*.test.mjs
+   ```
 
 See [`docs/USAGE.md`](docs/USAGE.md) for full usage workflows.
 
@@ -320,7 +325,8 @@ pnpm dev
 
 ## More Documentation
 
-- [`README.md`](README.md) — Project overview & architecture
-- [`docs/USAGE.md`](docs/USAGE.md) — Step-by-step guides for each audio tab
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — API architecture & technical details
-- [`docs/MODELS.md`](docs/MODELS.md) — AI models and quota optimization
+- [`README.md`](README.md) — Project overview, features & folder structure
+- [`docs/USAGE.md`](docs/USAGE.md) — Step-by-step guides for every tab & `/profile`
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — API routes, storage layers & technical details
+- [`docs/MODELS.md`](docs/MODELS.md) — AI models, Voice Design & quota optimization
+- [`src/components/README.md`](src/components/README.md) — Component folder organization

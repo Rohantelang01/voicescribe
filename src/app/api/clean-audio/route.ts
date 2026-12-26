@@ -3,6 +3,8 @@ import { spawn } from "child_process";
 import * as fs from "fs/promises";
 import * as path from "path";
 import * as os from "os";
+import { getSilenceTrim } from "@/lib/silence-trim";
+import { getVoiceEffect, voiceEffectGraph } from "@/lib/voice-effects";
 
 export const maxDuration = 120;
 
@@ -56,9 +58,13 @@ export async function POST(req: NextRequest) {
     const highpass = formData.get("highpass") === "true";
     const dynaudnorm = formData.get("dynaudnorm") === "true";
     const loudnorm = (formData.get("loudnorm") as string) || "youtube_14"; // "youtube_14" | "podcast_16" | "none"
-    const silenceTrim = (formData.get("silenceTrim") as string) || "none"; // "none" | "moderate" | "fast"
+    const silenceTrim = getSilenceTrim(formData.get("silenceTrim"));
+    const voiceEffect = getVoiceEffect(formData.get("voiceEffect"));
+    const intensity = Number(formData.get("voiceEffectIntensity") ?? 100);
+    const effectEnabled = voiceEffect && intensity !== 0;
+    const preview = formData.get("preview") === "true";
     const resample48k = formData.get("resample48k") !== "false";
-    const outputFormat = (formData.get("outputFormat") as string) || "mp3";
+    const outputFormat = preview ? "mp3" : (formData.get("outputFormat") as string) || "mp3";
     const bitrate = parseInt((formData.get("bitrate") as string) || "320", 10);
 
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "audio_studio_clean_"));
@@ -129,27 +135,27 @@ export async function POST(req: NextRequest) {
       }
 
       // 6. Intelligent Gated Silence Trimming (Downward Gate cleans room noise between words, then trims)
-      if (silenceTrim === "fast") {
-        preFilters.push("agate=range=0.02:threshold=-36dB:ratio=3:attack=10:release=120");
-        preFilters.push("silenceremove=start_periods=1:start_duration=0.02:start_threshold=-36dB:stop_periods=-1:stop_duration=0.18:stop_threshold=-36dB:stop_silence=0.08");
-        filterNames.push("⚡ Rapid Silence Cut & Gate (Pauses >180ms trimmed to 80ms for Viral Pacing)");
-      } else if (silenceTrim === "moderate") {
-        preFilters.push("agate=range=0.05:threshold=-42dB:ratio=2.5:attack=15:release=180");
-        preFilters.push("silenceremove=start_periods=1:start_duration=0.03:start_threshold=-42dB:stop_periods=-1:stop_duration=0.40:stop_threshold=-42dB:stop_silence=0.20");
-        filterNames.push("🎬 Natural Pacing Tightener (Pauses >400ms tightened to 200ms)");
+      if (silenceTrim) {
+        preFilters.push(silenceTrim.gate, silenceTrim.remove);
+        filterNames.push(`${silenceTrim.label} Silence Cut · ${silenceTrim.details}`);
       }
     } else {
-      filterNames.push("100% Raw Untouched Audio (Zero Filters)");
+      if (!effectEnabled) filterNames.push("100% Raw Untouched Audio (Zero Filters)");
     }
 
     // 7. TWO-PASS REFERENCE EBU R128 LOUDNORM
     const targetLUFS = loudnorm === "podcast_16" ? -16 : -14;
     let finalFilterGraph = preFilters.length > 0 ? preFilters.join(",") : "anull";
+    if (effectEnabled) {
+      finalFilterGraph = voiceEffectGraph(finalFilterGraph, voiceEffect, intensity);
+      filterNames.push(`Voice Effect · ${voiceEffect.label}`);
+    }
+    const inputArgs = preview ? ["-t", "8", "-i", inPath] : ["-i", inPath];
 
     if (!isRawPassThrough && loudnorm !== "none") {
       // PASS 1: Measurement pass
       const pass1Filter = `${finalFilterGraph},loudnorm=I=${targetLUFS}:TP=-1.5:LRA=11:print_format=json`;
-      const pass1Args = ["-i", inPath, "-af", pass1Filter, "-f", "null", "-"];
+      const pass1Args = [...inputArgs, "-af", pass1Filter, "-f", "null", "-"];
 
       try {
         const { stderr: pass1Stderr } = await runCommand("ffmpeg", pass1Args);
@@ -178,12 +184,13 @@ export async function POST(req: NextRequest) {
       filterNames.push("Broadcast 48,000 Hz Sinc Upsampling");
     }
 
-    const ffmpegArgs: string[] = ["-y", "-i", inPath, "-af", finalFilterGraph];
+    const ffmpegArgs = ["-y", ...inputArgs, "-af", finalFilterGraph];
+    const channels = effectEnabled && voiceEffect.stereo ? "2" : "1";
 
     if (outputFormat === "mp3") {
-      ffmpegArgs.push("-c:a", "libmp3lame", "-b:a", `${bitrate}k`, "-ac", "1", outPath);
+      ffmpegArgs.push("-c:a", "libmp3lame", "-b:a", `${bitrate}k`, "-ac", channels, outPath);
     } else {
-      ffmpegArgs.push("-c:a", "pcm_s16le", "-ar", "48000", "-ac", "1", outPath);
+      ffmpegArgs.push("-c:a", "pcm_s16le", "-ar", "48000", "-ac", channels, outPath);
     }
 
     await runCommand("ffmpeg", ffmpegArgs);

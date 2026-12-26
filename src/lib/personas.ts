@@ -248,73 +248,282 @@ export interface PersonaConfig {
   isBuiltIn?: boolean;
 }
 
+const dicebear = (style: "adventurer" | "lorelei" | "avataaars", seed: string) =>
+  `https://api.dicebear.com/7.x/${style}/svg?seed=${encodeURIComponent(seed)}`;
+
 export const DEFAULT_PERSONAS: Record<string, PersonaConfig> = {
   arya: {
     id: "arya",
-    name: "Arya Short",
-    title: "Curious Storyteller & Virtual History Educator",
-    domain: "Indian History, Art & Culture Shorts",
+    name: "Arya",
+    title: "Curious History & Culture Storyteller",
+    domain: "History, Art & Culture Shorts",
     gender: "Female",
     perceivedAge: "23",
-    avatarUrl: "/professors/profile-pictures/arya-profile.png",
-    avatarEmoji: "🏛️",
+    avatarUrl: dicebear("adventurer", "arya-historian"),
     baseVoice: "Kore",
     pacingNote:
-      "Fast, energetic Shorts pace (155–165 WPM) with rich chest resonance, crisp articulation, and dramatic historical nuance.",
+      "Fast, engaging Shorts pace (150–165 WPM) with rich warmth, crisp articulation, and suspenseful historical pauses.",
     directorPrompt:
-      "Warm, curious, articulate 23-year-old Indian female history storyteller with rich chest resonance, grounded confidence, fast energetic Shorts pace (~155-165 WPM), and brief suspenseful pauses before key historical revelations.",
+      "Warm, curious, articulate 23-year-old female history storyteller with rich chest resonance, grounded confidence, engaging Shorts pace (~155 WPM), and brief suspenseful pauses before key reveals.",
     templates: [
       {
-        id: "template_chaturanga1731737780",
-        title: "Chaturanga: Ancient Origin of Chess",
-        topic: "Ancient Indian Warfare & Games",
-        text: `Chess koi European game nahi hai... yeh Bharat ki Chaturanga sena ki 1,500 saal purani ran-neeti hai! Chhati sadi CE mein, Gupta samrajya ke dauran, is khel ko Ashtapada naam ke ek eight-by-eight grid board par tayyar kiya gaya tha. Par yeh sirf koi aam board game nahi tha. Chaturanga ka matlab tha chaar ang—yani prachin Bharatiya sena ke chaar mukhya hisse: paidal sainik, ghudsawar, yuddha-hathi aur rath. Inke saath sena ko lead karne ke liye the Raja aur unka Mantri. Is khel ka maksad bina khoon bahaye, rajaon aur senapatiyon ko battlefield ki ran-neeti aur vyuh-rachna sikhana tha. Saatvin sadi ke kavi Banabhatta ne Harshacharita mein likha ki Raja Harsha ke daur mein jung sirf Ashtapada board par ladi jaati thi! Yahan se yeh khel Persia gaya jahan ise Chatrang kaha gaya, fir Arab mein Shatranj, aur aakhirkaar Europe pahunch kar yeh Chess ban gaya. Jahan hamara Hathi Bishop bana aur Rath bana Rook. To simple words mein, aaj duniya bhar ke grandmasters jis game ko khelte hain, uski dharohar Bharat ke prachin yuddha-vigyan se judi hai.`,
+        id: "template_arya_history",
+        title: "Ancient Origin of Chess",
+        topic: "World History & Strategy",
+        text: "Chess did not start in Europe. Its roots trace back over 1,500 years to Gupta-era India, where a strategy game called Chaturanga mirrored four divisions of an ancient army: infantry, cavalry, elephants, and chariots. Kings used the board to rehearse battlefield tactics without spilling a single drop of blood.",
       },
     ],
     isBuiltIn: true,
   },
   leo: {
     id: "leo",
-    name: "Leo Short",
-    title: "Fast-Paced Tech Explainer for Shorts",
-    domain: "Educational Tech Shorts & Reels",
+    name: "Leo",
+    title: "Fast-Paced Tech Explainer",
+    domain: "Tech Reviews, AI & Shorts",
     gender: "Male",
     perceivedAge: "26",
-    avatarEmoji: "🦁",
+    avatarUrl: dicebear("adventurer", "leo-tech-host"),
     baseVoice: "Puck",
     pacingNote:
-      "Fast-exciting pace (~160-165 WPM). Crisp articulation, rapid momentum, and punchy pauses before technical punchlines.",
+      "Upbeat, punchy pace (160–170 WPM) with crisp articulation and energetic pauses before key takeaways.",
     directorPrompt:
-      "Upbeat, enthusiastic 26-year-old Indian male tech explainer with crisp articulation, friendly dost-like energy, fast Shorts pace (~160-165 WPM), and punchy pauses before technical terms.",
+      "Upbeat, enthusiastic 26-year-old male tech explainer with crisp articulation, friendly conversational energy, fast Shorts pace (~165 WPM), and punchy pauses before technical terms.",
     templates: [
       {
-        id: "template_sample_leo001",
-        title: "WhatsApp End-to-End Encryption",
+        id: "template_leo_tech",
+        title: "End-to-End Encryption in 30 Seconds",
         topic: "Cybersecurity & Privacy",
-        text: `Chalo sixty second me samajhte hain ki End-to-End Encryption kya hota hai. WhatsApp par jab tum message bhejte ho, to kya WhatsApp use padh sakta hai? Jawab hai bilkul nahi. Encryption do keys par chalta hai, Public Key aur Private Key. Ise ek special tijori ki tarah samjho.`,
+        text: "Ever wonder if messaging apps can actually read your private texts? With end-to-end encryption, they cannot. Every message is locked with a public key on your phone and can only be unlocked by the private key sitting on your friend's device. Think of it as an unbreakable digital vault.",
       },
     ],
     isBuiltIn: true,
   },
   gyan: {
     id: "gyan",
-    name: "Gyan Short",
-    title: "Energetic Geo-Facts Hype Guru",
-    domain: "Fast & Energetic Map Animation Geo-Facts for Reels/Shorts",
+    name: "Gyan",
+    title: "Energetic Geography & Facts Narrator",
+    domain: "Maps, Geo-Facts & Trivia Reels",
     gender: "Male",
-    perceivedAge: "44",
-    avatarEmoji: "🌍",
+    perceivedAge: "38",
+    avatarUrl: dicebear("avataaars", "gyan-geo-facts"),
     baseVoice: "Orus",
     pacingNote:
-      "Fast-exciting pace (~145 WPM) with punchy, rapid-fire delivery and quick hype pauses before big reveals.",
+      "Punchy rapid-fire pace (145–160 WPM) with bold emphasis on numbers, scale, and surprising facts.",
     directorPrompt:
-      "High-energy, excited 44-year-old Indian male geo-facts narrator with punchy, rapid-fire Shorts delivery (~145-160 WPM), clear emphasis on numbers, and quick dramatic pauses before big reveals.",
+      "High-energy, confident 38-year-old male facts narrator with steady firm resonance, punchy delivery (~150 WPM), clear emphasis on numbers, and quick dramatic beats before surprising reveals.",
     templates: [
       {
-        id: "template_smallestcountries1792800000000",
-        title: "Duniya Ke Sabse Chhote Desh",
+        id: "template_gyan_geo",
+        title: "The Smallest Countries on Earth",
         topic: "Geography Facts",
-        text: `Duniya ka sabse chhota desh kaunsa hai? Vatican City, sirf 0.44 square kilometre! Doosre number pe Monaco, jise aap paidal ek ghante mein ghoom sakte ho. Aur teesre number pe Nauru, bas 21 square kilometre ka poora desh! Agla fact miss mat karna, follow kar lo!`,
+        text: "What is the smallest country on Earth? Vatican City, covering just 0.44 square kilometers. Second place goes to Monaco, small enough to walk across in under an hour. And third is Nauru, an island nation of only 21 square kilometers.",
+      },
+    ],
+    isBuiltIn: true,
+  },
+  maya: {
+    id: "maya",
+    name: "Maya",
+    title: "Finance & Business Analyst",
+    domain: "Personal Finance, Markets & Startups",
+    gender: "Female",
+    perceivedAge: "29",
+    avatarUrl: dicebear("lorelei", "maya-finance-pro"),
+    baseVoice: "Aoede",
+    pacingNote:
+      "Clear conversational pace (140–150 WPM), relaxed authority, smooth pacing on financial numbers.",
+    directorPrompt:
+      "Sharp, approachable 29-year-old female finance analyst with natural breezy confidence, clear diction, steady conversational pace (~145 WPM), and clean pauses after key numbers and takeaways.",
+    templates: [
+      {
+        id: "template_maya_finance",
+        title: "The Power of Compound Interest",
+        topic: "Personal Finance",
+        text: "Most people think building wealth takes huge paychecks. In reality, time does the heavy lifting. When your earnings start generating their own earnings year after year, growth shifts from a straight line into a steep curve.",
+      },
+    ],
+    isBuiltIn: true,
+  },
+  marcus: {
+    id: "marcus",
+    name: "Marcus",
+    title: "True Crime & Mystery Documentary Host",
+    domain: "Mystery, True Crime & Deep Dives",
+    gender: "Male",
+    perceivedAge: "38",
+    avatarUrl: dicebear("adventurer", "marcus-mystery"),
+    baseVoice: "Charon",
+    pacingNote:
+      "Measured, suspenseful documentary pace (120–135 WPM) with deliberate dramatic pauses.",
+    directorPrompt:
+      "Deep, calm, authoritative 38-year-old male documentary narrator with steady grounded delivery, slow suspenseful pacing (~128 WPM), restrained tension, and deliberate pauses before plot turns.",
+    templates: [
+      {
+        id: "template_marcus_mystery",
+        title: "The Unsolved Signal",
+        topic: "Mystery & Investigation",
+        text: "At 11:42 PM, every radar screen along the northern coast went blank for exactly nineteen seconds. When the signal returned, the freighter that had been anchored three miles offshore was gone. No distress call. No debris.",
+      },
+    ],
+    isBuiltIn: true,
+  },
+  elena: {
+    id: "elena",
+    name: "Elena",
+    title: "Biography & Authority Documentary Voice",
+    domain: "Biographies, Essays & Long-Form Video",
+    gender: "Female",
+    perceivedAge: "42",
+    avatarUrl: dicebear("lorelei", "elena-documentary"),
+    baseVoice: "Gacrux",
+    pacingNote:
+      "Poised, deliberate narration (125–140 WPM) with rich gravitas and clean sentence endings.",
+    directorPrompt:
+      "Mature, poised, deeply trustworthy 42-year-old female documentary narrator with grounded authority, expressive restraint, measured pacing (~132 WPM), and clean breathing room between thoughts.",
+    templates: [
+      {
+        id: "template_elena_bio",
+        title: "Anatomy of a Breakthrough",
+        topic: "Biography & Science",
+        text: "For twelve winters, her laboratory notebooks recorded nothing but quiet failures. Yet every flawed equation narrowed the search, until one cold Tuesday morning changed modern physics forever.",
+      },
+    ],
+    isBuiltIn: true,
+  },
+  viktor: {
+    id: "viktor",
+    name: "Viktor",
+    title: "Thriller, Horror & Trailer Voice",
+    domain: "Trailers, Horror Stories & Drama",
+    gender: "Male",
+    perceivedAge: "46",
+    avatarUrl: dicebear("avataaars", "viktor-thriller"),
+    baseVoice: "Algenib",
+    pacingNote:
+      "Slow, gravelly cinematic pace (105–125 WPM) with intense low-end weight and long tension beats.",
+    directorPrompt:
+      "Gravelly, rugged, intense 46-year-old male cinematic trailer narrator with textured low resonance, slow ominous pacing (~115 WPM), controlled whisper-to-bold dynamics, and haunting pauses.",
+    templates: [
+      {
+        id: "template_viktor_trailer",
+        title: "No Way Back",
+        topic: "Cinematic Trailer",
+        text: "Some doors were locked for a reason. When the lights fail and the footsteps stop outside your room... remember one rule. Do not answer the knock.",
+      },
+    ],
+    isBuiltIn: true,
+  },
+  zara: {
+    id: "zara",
+    name: "Zara",
+    title: "Viral Reels & Lifestyle Host",
+    domain: "Lifestyle, Travel, Fashion & Promos",
+    gender: "Female",
+    perceivedAge: "21",
+    avatarUrl: dicebear("adventurer", "zara-lifestyle"),
+    baseVoice: "Laomedeia",
+    pacingNote:
+      "Bright, upbeat pace (155–170 WPM) with lively bounce, smile-in-voice warmth, and crisp hooks.",
+    directorPrompt:
+      "Lively, bright, upbeat 21-year-old female creator with expressive positive energy, fast social-media hook pace (~160 WPM), clear enthusiastic inflection, and effortless charm.",
+    templates: [
+      {
+        id: "template_zara_reels",
+        title: "3-Second Hook Promo",
+        topic: "Lifestyle & Creators",
+        text: "Stop scrolling for three seconds—because this tiny morning habit completely changed how I get ready in half the time. Let me show you exactly how it works!",
+      },
+    ],
+    isBuiltIn: true,
+  },
+  sam: {
+    id: "sam",
+    name: "Sam",
+    title: "Podcast & Chill Commentary Host",
+    domain: "Podcasts, Interviews & Casual Essays",
+    gender: "Male",
+    perceivedAge: "31",
+    avatarUrl: dicebear("avataaars", "sam-podcast-host"),
+    baseVoice: "Umbriel",
+    pacingNote:
+      "Easy-going conversational flow (130–145 WPM) with relaxed warmth and natural phrasing.",
+    directorPrompt:
+      "Relaxed, laid-back 31-year-old male podcast host with warm smooth conversational flow, easy-going authenticity (~138 WPM), subtle humor, and natural close-mic pacing.",
+    templates: [
+      {
+        id: "template_sam_podcast",
+        title: "Late-Night Creative Talk",
+        topic: "Podcast Intro",
+        text: "Hey everyone, welcome back to the show. Grab a coffee, settle in, because tonight we are talking about why the best ideas almost always show up the moment you stop forcing them.",
+      },
+    ],
+    isBuiltIn: true,
+  },
+  claire: {
+    id: "claire",
+    name: "Claire",
+    title: "Calm Meditation & Bedtime Storyteller",
+    domain: "Mindfulness, Sleep Stories & Wellness",
+    gender: "Female",
+    perceivedAge: "34",
+    avatarUrl: dicebear("lorelei", "claire-mindfulness"),
+    baseVoice: "Achernar",
+    pacingNote:
+      "Very slow, soothing cadence (95–115 WPM) with airy softness and gentle lingering pauses.",
+    directorPrompt:
+      "Soft, delicate, soothing 34-year-old female wellness and bedtime narrator with gentle airy warmth, slow calming rhythm (~105 WPM), and unhurried reassuring pauses.",
+    templates: [
+      {
+        id: "template_claire_calm",
+        title: "Evening Wind-Down",
+        topic: "Meditation & Sleep",
+        text: "Take a slow, easy breath in... and let your shoulders drop as you exhale. Everything that needed to happen today can wait until morning. Right now, there is nowhere else you need to be.",
+      },
+    ],
+    isBuiltIn: true,
+  },
+  professor: {
+    id: "professor",
+    name: "Professor Reed",
+    title: "Science & Education Guide",
+    domain: "Science, Tutorials & E-Learning",
+    gender: "Male",
+    perceivedAge: "52",
+    avatarUrl: dicebear("avataaars", "professor-reed-sci"),
+    baseVoice: "Sadaltager",
+    pacingNote:
+      "Steady, thoughtful lecture pace (130–142 WPM) with clear emphasis on concepts and structure.",
+    directorPrompt:
+      "Wise, knowledgeable 52-year-old male educator with warm professor-like clarity, steady measured pacing (~136 WPM), encouraging curiosity, and precise emphasis on key concepts.",
+    templates: [
+      {
+        id: "template_reed_science",
+        title: "Why the Sky Turns Red at Sunset",
+        topic: "Physics & Nature",
+        text: "Sunlight looks white, yet it carries every color of the rainbow. At sunset, light travels through far more atmosphere before reaching your eyes—scattering away the blue wavelengths and leaving warm oranges and deep reds behind.",
+      },
+    ],
+    isBuiltIn: true,
+  },
+  nina: {
+    id: "nina",
+    name: "Nina",
+    title: "Playful Kids & Animated Storyteller",
+    domain: "Kids Stories, Animation & Fun Learning",
+    gender: "Female",
+    perceivedAge: "20",
+    avatarUrl: dicebear("adventurer", "nina-playful-stories"),
+    baseVoice: "Leda",
+    pacingNote:
+      "Expressive, bouncy pace (140–155 WPM) with bright curiosity and joyful vocal contrast.",
+    directorPrompt:
+      "Fresh, friendly, youthful 20-year-old female animated storyteller with bright playful energy, expressive cheerful pacing (~148 WPM), clear gentle diction, and warm wonder.",
+    templates: [
+      {
+        id: "template_nina_stories",
+        title: "The Curious Paper Boat",
+        topic: "Animated Storytelling",
+        text: "One rainy afternoon, a tiny blue paper boat slipped right off the windowsill and splashed into the biggest puddle on Maple Street. Where do you think it was sailing first?",
       },
     ],
     isBuiltIn: true,
@@ -324,6 +533,7 @@ export const DEFAULT_PERSONAS: Record<string, PersonaConfig> = {
 export const DEFAULT_PERSONA_ID = "arya";
 const PERSONAS_STORAGE_KEY = "audio_studio_personas_v4";
 const PROMPT38_MIGRATION_KEY = "voicescribe.prompt38Migrated.v1";
+const AVATAR_DICEBEAR_MIGRATION_KEY = "voicescribe.defaultAvatarsMigrated.v1";
 
 export function loadPersonas(): Record<string, PersonaConfig> {
   if (typeof window === "undefined") {
@@ -337,6 +547,7 @@ export function loadPersonas(): Record<string, PersonaConfig> {
       localStorage.removeItem("audio_studio_personas_v2");
       localStorage.removeItem("audio_studio_personas_v3");
       localStorage.setItem(PROMPT38_MIGRATION_KEY, "1");
+      localStorage.setItem(AVATAR_DICEBEAR_MIGRATION_KEY, "1");
       savePersonas(DEFAULT_PERSONAS);
       return DEFAULT_PERSONAS;
     }
@@ -355,6 +566,8 @@ export function loadPersonas(): Record<string, PersonaConfig> {
       }
     }
 
+    let needsSave = false;
+
     // One-time upgrade: align built-in defaults' directorPrompt with Gemini 3.8 speechMetadata.style
     if (!localStorage.getItem(PROMPT38_MIGRATION_KEY)) {
       for (const [defId, defPersona] of Object.entries(DEFAULT_PERSONAS)) {
@@ -366,6 +579,44 @@ export function loadPersonas(): Record<string, PersonaConfig> {
         }
       }
       localStorage.setItem(PROMPT38_MIGRATION_KEY, "1");
+      needsSave = true;
+    }
+
+    // One-time upgrade: replace removed local stored avatars (/professors/...) with DiceBear avatars
+    if (!localStorage.getItem(AVATAR_DICEBEAR_MIGRATION_KEY)) {
+      for (const [id, p] of Object.entries(merged)) {
+        const def = DEFAULT_PERSONAS[id];
+        const hasRemovedLocalAvatar =
+          typeof p.avatarUrl === "string" && p.avatarUrl.includes("/professors/");
+        if (hasRemovedLocalAvatar || (def && !p.avatarUrl)) {
+          merged[id] = {
+            ...p,
+            avatarUrl: def?.avatarUrl || dicebear("adventurer", p.name || id),
+            avatarEmoji: undefined,
+          };
+        } else if (def && p.avatarEmoji) {
+          merged[id] = {
+            ...p,
+            avatarEmoji: undefined,
+          };
+        }
+      }
+      localStorage.setItem(AVATAR_DICEBEAR_MIGRATION_KEY, "1");
+      needsSave = true;
+    }
+
+    // Runtime safety: never point any persona at the deleted /professors/ path
+    for (const [id, p] of Object.entries(merged)) {
+      if (typeof p.avatarUrl === "string" && p.avatarUrl.includes("/professors/")) {
+        merged[id] = {
+          ...p,
+          avatarUrl: DEFAULT_PERSONAS[id]?.avatarUrl || dicebear("adventurer", p.name || id),
+        };
+        needsSave = true;
+      }
+    }
+
+    if (needsSave) {
       savePersonas(merged);
     }
 
@@ -428,9 +679,8 @@ export function importPersonasFromJson(jsonStr: string): Record<string, PersonaC
 
 /**
  * Lenient JSON parser for LLM-generated persona files.
- * LLMs aksar curly/smart quotes (“ ” ‘ ’), markdown fences ya trailing
- * commas de dete hain — ye sab normalize karke parse karo.
- * Single persona object bhi accept hota hai (map me wrap ho jata hai).
+ * Normalizes smart quotes, markdown fences, and trailing commas before parsing.
+ * Accepts both persona maps and single persona objects (wrapped automatically).
  */
 export function sanitizeJsonText(text: string): string {
   let t = (text || "").trim().replace(/^﻿/, "");
@@ -477,6 +727,8 @@ function coercePersona(id: string, p: unknown): PersonaConfig | null {
           text: t.text as string,
         }))
     : [];
+  const avatarUrl =
+    typeof o.avatarUrl === "string" && o.avatarUrl.trim() ? o.avatarUrl.trim() : undefined;
   return {
     id: o.id,
     name: o.name,
@@ -484,6 +736,7 @@ function coercePersona(id: string, p: unknown): PersonaConfig | null {
     domain: typeof o.domain === "string" ? o.domain : "General",
     gender,
     perceivedAge: typeof o.perceivedAge === "string" ? o.perceivedAge : "25",
+    avatarUrl,
     avatarEmoji: typeof o.avatarEmoji === "string" ? o.avatarEmoji : "🎙️",
     baseVoice: voiceId,
     pacingNote:
@@ -497,10 +750,10 @@ function coercePersona(id: string, p: unknown): PersonaConfig | null {
               id: `template_${Date.now()}`,
               title: "Sample Script",
               topic: "General",
-              text: "Namaste doston! Ye mera pehla sample script hai.",
+              text: "Welcome back! This is my first sample voiceover script.",
             },
           ],
-    isBuiltIn: false,
+    isBuiltIn: Boolean(DEFAULT_PERSONAS[o.id]),
   };
 }
 
@@ -511,7 +764,7 @@ export function parsePersonaMap(jsonStr: string): Record<string, PersonaConfig> 
     const map: Record<string, PersonaConfig> = {};
     const rec = parsed as Record<string, unknown>;
     if (typeof rec.baseVoice === "string" && typeof rec.id === "string") {
-      // Single persona object (map me wrap nahi hai)
+      // Single persona object (not wrapped in a map)
       const c = coercePersona(rec.id, rec);
       if (c) map[c.id] = c;
     } else {

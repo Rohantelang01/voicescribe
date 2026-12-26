@@ -87,7 +87,7 @@ export default function InlineRename({
               cancelEdit();
             }
           }}
-          className={`min-w-0 flex-1 rounded-md border border-amber-400 bg-white px-2 font-mono text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-400 ${
+          className={`min-w-0 flex-1 rounded-md border border-amber-400 bg-white dark:bg-[#181e28] px-2 font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-400 ${
             size === "sm" ? "py-1 text-xs" : "py-0.5 text-[11px]"
           }`}
           placeholder="file-name"
@@ -101,7 +101,7 @@ export default function InlineRename({
           type="button"
           onClick={commitEdit}
           disabled={isSaving}
-          className="p-1 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 cursor-pointer shrink-0"
+          className="p-1 rounded-md bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 cursor-pointer shrink-0"
           title="Save name"
         >
           <Check className="w-3 h-3" />
@@ -110,7 +110,7 @@ export default function InlineRename({
           type="button"
           onClick={cancelEdit}
           disabled={isSaving}
-          className="p-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer shrink-0"
+          className="p-1 rounded-md bg-slate-100 dark:bg-[#1e2633] hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer shrink-0"
           title="Cancel"
         >
           <X className="w-3 h-3" />
@@ -127,7 +127,7 @@ export default function InlineRename({
       {prefixIcon && <span className="shrink-0">{prefixIcon}</span>}
       <span
         onDoubleClick={startEdit}
-        className={`truncate font-mono font-bold text-slate-900 cursor-text ${
+        className={`truncate font-mono font-bold text-slate-900 dark:text-white cursor-text ${
           size === "sm" ? "text-xs" : "text-[11.5px]"
         } ${textClassName}`}
       >
@@ -139,7 +139,7 @@ export default function InlineRename({
       <button
         type="button"
         onClick={startEdit}
-        className="p-0.5 rounded text-slate-400 hover:text-amber-700 hover:bg-amber-50 transition-colors cursor-pointer shrink-0"
+        className="p-0.5 rounded text-slate-400 hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-500/15 transition-colors cursor-pointer shrink-0"
         title="Rename file"
         aria-label="Rename file"
       >

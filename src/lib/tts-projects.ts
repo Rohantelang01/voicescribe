@@ -107,9 +107,69 @@ export interface TTSProject {
   dailyUsage: ProjectDailyUsage;
 }
 
+export const STT_MODELS = [
+  {
+    id: "groq-whisper-turbo",
+    name: "Groq Whisper v3 Turbo",
+    provider: "groq" as const,
+    badge: "Ultra Fast • Default",
+    speedNote: "Word timestamps • Free tier friendly",
+  },
+  {
+    id: "groq-whisper-v3",
+    name: "Groq Whisper Large v3",
+    provider: "groq" as const,
+    badge: "Most Accurate",
+    speedNote: "Best for noisy or complex audio",
+  },
+  {
+    id: "gemini-3.5-transcribe",
+    name: "Gemini 3.5 Transcribe",
+    provider: "gemini" as const,
+    badge: "Dedicated STT",
+    speedNote: "3 RPM • 25 RPD • Low quota",
+  },
+  {
+    id: "gemini-3.1-flash-lite",
+    name: "Gemini 3.1 Flash Lite",
+    provider: "gemini" as const,
+    badge: "500 RPD • High Quota",
+    speedNote: "15 RPM • 500 RPD • Direct SRT",
+  },
+  {
+    id: "gemini-3.5-flash-lite",
+    name: "Gemini 3.5 Flash Lite",
+    provider: "gemini" as const,
+    badge: "500 RPD",
+    speedNote: "15 RPM • 500 RPD • Direct SRT",
+  },
+  {
+    id: "gemini-3.8-flash",
+    name: "Gemini 3.8 Flash",
+    provider: "gemini" as const,
+    badge: "3.8 Flagship",
+    speedNote: "5 RPM • 20 RPD • Multimodal audio",
+  },
+  {
+    id: "gemini-2.5-flash",
+    name: "Gemini 2.5 Flash",
+    provider: "gemini" as const,
+    badge: "2.5 Stable",
+    speedNote: "5 RPM • 20 RPD • Multimodal audio",
+  },
+] as const;
+
+export type STTModelId = (typeof STT_MODELS)[number]["id"];
+export const DEFAULT_TEXT_PROVIDER = "groq" as const;
+export const DEFAULT_TEXT_MODEL = "openai/gpt-oss-120b";
+export const DEFAULT_STT_MODEL: STTModelId = "groq-whisper-turbo";
+
 export interface TTSPoolState {
   activeProjectId: string;
   selectedModel: TTSModelId;
+  defaultTextProvider?: "groq" | "gemini";
+  defaultTextModel?: string;
+  defaultSttModel?: string;
   projects: TTSProject[];
   groqApiKey: string;
 }
@@ -182,6 +242,9 @@ export function loadTTSPoolState(): TTSPoolState {
     return {
       activeProjectId: "proj-1",
       selectedModel: DEFAULT_TTS_MODEL_ID,
+      defaultTextProvider: DEFAULT_TEXT_PROVIDER,
+      defaultTextModel: DEFAULT_TEXT_MODEL,
+      defaultSttModel: DEFAULT_STT_MODEL,
       projects: getDefaultProjects(),
       groqApiKey: "",
     };
@@ -195,6 +258,9 @@ export function loadTTSPoolState(): TTSPoolState {
       const defaultState: TTSPoolState = {
         activeProjectId: "proj-1",
         selectedModel: DEFAULT_TTS_MODEL_ID,
+        defaultTextProvider: DEFAULT_TEXT_PROVIDER,
+        defaultTextModel: DEFAULT_TEXT_MODEL,
+        defaultSttModel: DEFAULT_STT_MODEL,
         projects: getDefaultProjects(),
         groqApiKey: "",
       };
@@ -212,6 +278,21 @@ export function loadTTSPoolState(): TTSPoolState {
 
     if (state.groqApiKey === undefined) {
       state.groqApiKey = "";
+      modified = true;
+    }
+
+    if (state.defaultTextProvider !== "groq" && state.defaultTextProvider !== "gemini") {
+      state.defaultTextProvider = DEFAULT_TEXT_PROVIDER;
+      modified = true;
+    }
+
+    if (!state.defaultTextModel || typeof state.defaultTextModel !== "string") {
+      state.defaultTextModel = DEFAULT_TEXT_MODEL;
+      modified = true;
+    }
+
+    if (!state.defaultSttModel || typeof state.defaultSttModel !== "string") {
+      state.defaultSttModel = DEFAULT_STT_MODEL;
       modified = true;
     }
 

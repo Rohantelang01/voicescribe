@@ -9,6 +9,8 @@ export interface PipelineVoiceoverPart {
   title: string;
   dataUrl: string;
   durationSeconds: number;
+  text?: string;
+  linkId?: string;
 }
 
 /**

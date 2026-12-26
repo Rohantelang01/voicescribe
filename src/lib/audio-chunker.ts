@@ -1,20 +1,22 @@
+import { WAVE_FRAME_SEC } from "./chunk-review";
+
 /**
- * Audio Chunker — lambi audio ko 60s WAV (16kHz mono) tukdon me baantna.
+ * Audio Chunker — splits long recordings into 16 kHz mono WAV ranges.
  *
  * Kyun: Whisper audio ko andar hi andar 30s windows me chalata hai aur lambi
  * file me beech ke windows kabhi drop kar deta hai (10-40s gayab, baaki sync).
- * Chhote tukde bhejne par har tukda poora transcribe hota hai — miss ki gunjaish
- * lagbhag khatam. Cut hamesha khamoshi (silence) par lagta hai taaki shabd na kate.
+ * Shorter requests can reduce omissions. Prefer quiet cut points when available.
  */
 
-export interface AudioChunk {
-  blob: Blob;
-  fileName: string;
-  /** Poori audio me is tukde ki shuruaat (seconds) — timestamps me jodne ke liye */
+export interface AudioChunkRange {
   offsetSec: number;
   durationSec: number;
   index: number;
-  total: number;
+}
+
+export interface AudioChunk {
+  blob: Blob;
+  energy: Float32Array;
 }
 
 export class ChunkDecodeError extends Error {
@@ -25,7 +27,7 @@ export class ChunkDecodeError extends Error {
 }
 
 const TARGET_SR = 16000;
-const FRAME_SEC = 0.25; // energy napne ki khidki
+const FRAME_SEC = WAVE_FRAME_SEC;
 const SILENCE_ABS = 0.06; // isse kam avg amplitude = khamoshi
 const MIN_CHUNK_SEC = 30; // tukda kam se kam itna lamba
 
@@ -56,14 +58,7 @@ function encodeWav16Mono(samples: Float32Array, sampleRate: number): Blob {
   return new Blob([buffer], { type: "audio/wav" });
 }
 
-/**
- * File ko decode karke `targetChunkSec` ke khamoshi-cut tukdon me baanto.
- * Har tukda 16kHz mono WAV hota hai (Whisper ki pasandida diet + chhota upload).
- */
-export async function splitAudioToChunks(
-  file: File,
-  targetChunkSec = 60
-): Promise<{ chunks: AudioChunk[]; totalDuration: number }> {
+async function decodeAudio(file: File): Promise<AudioBuffer> {
   if (typeof window === "undefined") {
     throw new ChunkDecodeError("Browser me hi chunking ho sakti hai");
   }
@@ -87,49 +82,72 @@ export async function splitAudioToChunks(
     }
   }
 
-  const totalDuration = buf.duration;
-  if (!totalDuration || !isFinite(totalDuration)) {
+  if (!Number.isFinite(buf.duration) || buf.duration <= 0) {
     throw new ChunkDecodeError("Audio duration pata nahi chali");
   }
+  return buf;
+}
 
-  // Mono mix + 16kHz downsample (seedha average — speech ke liye kaafi)
-  const ch0 = buf.getChannelData(0);
-  const ch1 = buf.numberOfChannels > 1 ? buf.getChannelData(1) : null;
-  const ratio = buf.sampleRate / TARGET_SR;
-  const totalMono = Math.max(1, Math.floor(buf.length / ratio));
-  const mono = new Float32Array(totalMono);
-  for (let i = 0; i < totalMono; i++) {
-    const s = Math.min(buf.length - 1, Math.floor(i * ratio));
-    mono[i] = ch1 ? (ch0[s] + ch1[s]) / 2 : ch0[s];
+function readMonoSamples(buffer: AudioBuffer, startSec: number, endSec: number): Float32Array {
+  const left = buffer.getChannelData(0);
+  const right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : null;
+  const ratio = buffer.sampleRate / TARGET_SR;
+  const start = Math.floor(startSec * TARGET_SR);
+  const end = Math.min(Math.floor(buffer.length / ratio), Math.floor(endSec * TARGET_SR));
+  const mono = new Float32Array(Math.max(0, end - start));
+  for (let i = 0; i < mono.length; i++) {
+    const position = Math.min(buffer.length - 1, Math.floor((start + i) * ratio));
+    mono[i] = right ? (left[position] + right[position]) / 2 : left[position];
   }
+  return mono;
+}
+
+function measureEnergy(samples: Float32Array): Float32Array {
+  const frameSamples = TARGET_SR * FRAME_SEC;
+  const energy = new Float32Array(Math.ceil(samples.length / frameSamples));
+  for (let frame = 0; frame < energy.length; frame++) {
+    const start = frame * frameSamples;
+    const end = Math.min(samples.length, start + frameSamples);
+    let sum = 0;
+    for (let i = start; i < end; i++) sum += Math.abs(samples[i]);
+    energy[frame] = sum / (end - start);
+  }
+  return energy;
+}
+
+function encodeChunk(samples: Float32Array): AudioChunk {
+  if (!samples.length) throw new ChunkDecodeError("Audio portion is empty");
+  return { blob: encodeWav16Mono(samples, TARGET_SR), energy: measureEnergy(samples) };
+}
+
+export async function encodeAudioRange(file: File, range: AudioChunkRange): Promise<AudioChunk> {
+  const buffer = await decodeAudio(file);
+  return encodeChunk(readMonoSamples(buffer, range.offsetSec, range.offsetSec + range.durationSec));
+}
+
+export async function prepareAudioChunks(file: File, targetChunkSec = 60) {
+  const buffer = await decodeAudio(file);
+  const totalDuration = buffer.duration;
+  const mono = readMonoSamples(buffer, 0, totalDuration);
+  if (!mono.length) throw new ChunkDecodeError("Tukde nahi ban paye");
 
   // Energy frames (khamoshi dhoondhne ke liye)
-  const frameSamples = Math.floor(TARGET_SR * FRAME_SEC);
-  const frameCount = Math.max(1, Math.floor(totalMono / frameSamples));
-  const energy = new Float32Array(frameCount);
-  for (let f = 0; f < frameCount; f++) {
-    const start = f * frameSamples;
-    const end = Math.min(totalMono, start + frameSamples);
-    let sum = 0;
-    for (let i = start; i < end; i++) sum += Math.abs(mono[i]);
-    energy[f] = sum / Math.max(1, end - start);
-  }
-  const energyAt = (sec: number): number => {
-    const idx = Math.floor(sec / FRAME_SEC);
-    if (idx < 0 || idx >= frameCount) return Infinity;
-    return energy[idx];
-  };
+  const energy = measureEnergy(mono);
+  const energyAt = (sec: number) => energy[Math.floor(sec / FRAME_SEC)] ?? Infinity;
 
   // Cut points: nominal har targetChunkSec, ± me sabse khamosh jagah
   const cuts: number[] = [0];
   const n = Math.ceil(totalDuration / targetChunkSec);
   for (let i = 1; i < n; i++) {
-    const nominal = (totalDuration * i) / n;
     const prev = cuts[cuts.length - 1];
+    // Leave enough room for every remaining range to fit under the selected limit.
+    const earliest = Math.max(prev + 5, totalDuration - (n - i) * targetChunkSec);
+    const latest = Math.min(prev + targetChunkSec, totalDuration - 5);
+    const nominal = Math.max(earliest, Math.min(latest, (totalDuration * i) / n));
     let best = nominal;
     let bestE = energyAt(nominal);
-    for (let t = Math.max(prev + MIN_CHUNK_SEC, nominal - 4); t <= nominal + 2; t += FRAME_SEC) {
-      if (t <= prev + 5 || t >= totalDuration - 5) continue;
+    const minChunk = Math.min(MIN_CHUNK_SEC, Math.max(10, targetChunkSec - 6));
+    for (let t = Math.max(earliest, prev + minChunk, nominal - 4); t <= Math.min(latest, nominal + 2); t += FRAME_SEC) {
       const e = energyAt(t);
       if (e < bestE) {
         bestE = e;
@@ -141,29 +159,17 @@ export async function splitAudioToChunks(
   }
   cuts.push(totalDuration);
 
-  const chunks: AudioChunk[] = [];
-  for (let i = 0; i < cuts.length - 1; i++) {
-    const sSec = cuts[i];
-    const eSec = cuts[i + 1];
-    if (eSec - sSec < 5) continue; // bahut chhota tukda bekar
-    const sSample = Math.floor((sSec / totalDuration) * totalMono);
-    const eSample = Math.min(totalMono, Math.floor((eSec / totalDuration) * totalMono));
-    const blob = encodeWav16Mono(mono.slice(sSample, eSample), TARGET_SR);
-    chunks.push({
-      blob,
-      fileName: `chunk-${i + 1}-of-${cuts.length - 1}.wav`,
-      offsetSec: sSec,
-      durationSec: eSec - sSec,
-      index: i,
-      total: cuts.length - 1,
-    });
-  }
-  if (!chunks.length) throw new ChunkDecodeError("Tukde nahi ban paye");
-
-  // total sahi karo (chhote tukde skip hue hon to)
-  chunks.forEach((c, i) => {
-    c.index = i;
-    c.total = chunks.length;
-  });
-  return { chunks, totalDuration };
+  const chunks: AudioChunkRange[] = cuts.slice(0, -1).map((offsetSec, index) => ({
+    offsetSec,
+    durationSec: cuts[index + 1] - offsetSec,
+    index,
+  }));
+  return {
+    chunks,
+    totalDuration,
+    encodeRange: ({ offsetSec, durationSec }: AudioChunkRange) => encodeChunk(mono.subarray(
+      Math.floor(offsetSec * TARGET_SR),
+      Math.floor((offsetSec + durationSec) * TARGET_SR),
+    )),
+  };
 }

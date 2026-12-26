@@ -1,17 +1,18 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import Header, { ActiveTab } from "@/components/Header";
-import ApiKeyModal from "@/components/ApiKeyModal";
-import PersonaModal from "@/components/PersonaModal";
-import AudioHistoryModal from "@/components/AudioHistoryModal";
-import LeftSidebarVault from "@/components/LeftSidebarVault";
-import StudioTab from "@/components/StudioTab";
-import AudioToSrtTab from "@/components/AudioToSrtTab";
-import AudioCleanerTab from "@/components/AudioCleanerTab";
-import AudioMergerTab from "@/components/AudioMergerTab";
-import SrtCleanerTab from "@/components/SrtCleanerTab";
-import ModelTestChatTab from "@/components/ModelTestChatTab";
+import { useRouter } from "next/navigation";
+import Header, { ActiveTab } from "@/components/layout/Header";
+import ApiKeyModal from "@/components/modals/ApiKeyModal";
+import PersonaModal from "@/components/persona/PersonaModal";
+import AudioHistoryModal from "@/components/modals/AudioHistoryModal";
+import LeftSidebarVault from "@/components/layout/LeftSidebarVault";
+import StudioTab from "@/components/tabs/StudioTab";
+import AudioToSrtTab from "@/components/tabs/AudioToSrtTab";
+import AudioCleanerTab from "@/components/tabs/AudioCleanerTab";
+import AudioMergerTab from "@/components/tabs/AudioMergerTab";
+import SrtCleanerTab from "@/components/tabs/SrtCleanerTab";
+import ModelTestChatTab from "@/components/tabs/ModelTestChatTab";
 import { TTSPoolState, loadTTSPoolState } from "@/lib/tts-projects";
 import {
   PersonaConfig,
@@ -29,6 +30,7 @@ import {
 const VALID_TABS: ActiveTab[] = ["studio", "merger", "cleaner", "transcribe", "srt-cleaner", "chat-test"];
 
 export default function Home() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<ActiveTab>("studio");
   const [isKeyModalOpen, setIsKeyModalOpen] = useState(false);
   const [isPersonaModalOpen, setIsPersonaModalOpen] = useState(false);
@@ -67,6 +69,8 @@ export default function Home() {
   // SRT Cleaner bundle: exact script (studio se aaye to auto, warna user paste karega)
   const [pipelineScript, setPipelineScript] = useState<string | null>(null);
   const [pipelineScriptLabel, setPipelineScriptLabel] = useState<string | null>(null);
+  const [pipelineLinkId, setPipelineLinkId] = useState<string | null>(null);
+  const [studioIncomingText, setStudioIncomingText] = useState<{ text: string; linkId?: string; nonce: number } | null>(null);
   // SRT Cleaner bundle: SRT ke saath uska audio
   const [pipelineSrtAudio, setPipelineSrtAudio] = useState<File | null>(null);
   const [pipelineSrtAudioLabel, setPipelineSrtAudioLabel] = useState<string | null>(null);
@@ -83,6 +87,7 @@ export default function Home() {
           setPipelineScript(snap.script);
           setPipelineScriptLabel(snap.scriptLabel);
         }
+        if (snap.linkId) setPipelineLinkId(snap.linkId);
         if (snap.audioSource) setPipelineAudioSource(snap.audioSource);
         if (snap.mainAudioFile) setPipelineAudioFile(snap.mainAudioFile);
         if (snap.srtAudioFile) setPipelineSrtAudio(snap.srtAudioFile);
@@ -104,6 +109,7 @@ export default function Home() {
       srtAudioType: pipelineSrtAudio?.type || null,
       script: pipelineScript,
       scriptLabel: pipelineScriptLabel,
+      linkId: pipelineLinkId,
       audioSource: pipelineAudioSource,
       audioName: pipelineAudioFile?.name || null,
       audioType: pipelineAudioFile?.type || null,
@@ -117,6 +123,7 @@ export default function Home() {
     pipelineSrtAudioLabel,
     pipelineScript,
     pipelineScriptLabel,
+    pipelineLinkId,
     pipelineAudioFile,
     pipelineAudioSource,
     activeTab,
@@ -162,7 +169,7 @@ export default function Home() {
 
   if (!poolState) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center text-slate-500 text-sm">
+      <div className="min-h-screen bg-[#faf7f2] dark:bg-[#0f131a] flex items-center justify-center text-slate-500 dark:text-slate-400 text-sm">
         Initializing VoiceScribe...
       </div>
     );
@@ -186,7 +193,7 @@ export default function Home() {
     setActiveTab("merger");
   };
 
-  const handleSendAudioToCleaner = (audioDataUrlOrFile: string | File, filename?: string) => {
+  const handleSendAudioToCleaner = (audioDataUrlOrFile: string | File, filename?: string, linkId?: string | null) => {
     if (typeof audioDataUrlOrFile === "string") {
       const file = dataUrlToFile(audioDataUrlOrFile, filename || "studio_voiceover.wav");
       setPipelineAudioFile(file);
@@ -194,10 +201,11 @@ export default function Home() {
       setPipelineAudioFile(audioDataUrlOrFile);
     }
     setPipelineAudioSource("Studio / Merger");
+    setPipelineLinkId(linkId || null);
     setActiveTab("cleaner");
   };
 
-  const handleSendAudioToTranscribe = (audioDataUrlOrFile: string | File, filename?: string, scriptText?: string) => {
+  const handleSendAudioToTranscribe = (audioDataUrlOrFile: string | File, filename?: string, scriptText?: string, linkId?: string | null) => {
     if (typeof audioDataUrlOrFile === "string") {
       const file = dataUrlToFile(audioDataUrlOrFile, filename || "cleaned_audio.mp3");
       setPipelineAudioFile(file);
@@ -208,10 +216,11 @@ export default function Home() {
     // Studio se script aayi to rakho, warna purani script stale ho jayegi — clear karo
     setPipelineScript(scriptText || null);
     setPipelineScriptLabel(scriptText ? "Studio voice script" : null);
+    setPipelineLinkId(linkId || null);
     setActiveTab("transcribe");
   };
 
-  const handleSendSrtToCleaner = (srtContent: string, audioFile?: File | null, audioLabel?: string | null, scriptText?: string | null) => {
+  const handleSendSrtToCleaner = (srtContent: string, audioFile?: File | null, audioLabel?: string | null, scriptText?: string | null, linkId?: string | null) => {
     setPipelineSrt(srtContent);
     setPipelineSrtAudio(audioFile || null);
     setPipelineSrtAudioLabel(audioLabel || null);
@@ -219,16 +228,18 @@ export default function Home() {
     // Koi script nahi aayi to purani clear — dusre context ki stale script chipakna nahi chahiye.
     setPipelineScript(scriptText || null);
     setPipelineScriptLabel(scriptText ? "Linked script" : null);
+    setPipelineLinkId(linkId || null);
     setActiveTab("srt-cleaner");
   };
 
   const handleClearCleanerScript = () => {
     setPipelineScript(null);
     setPipelineScriptLabel(null);
+    setPipelineLinkId(null);
   };
 
   return (
-    <div className="h-dvh bg-slate-50 text-slate-800 flex flex-col overflow-hidden font-sans selection:bg-amber-500/20 selection:text-amber-900">
+    <div className="h-dvh bg-[#faf7f2] dark:bg-[#0f131a] text-slate-900 dark:text-slate-100 flex flex-col overflow-hidden font-sans selection:bg-blue-500/20 selection:text-blue-700 dark:selection:text-blue-200 transition-colors">
       {/* Header with logo, tabs + key icon (all pickers live inside tabs now) */}
       <Header
         activeTab={activeTab}
@@ -241,20 +252,21 @@ export default function Home() {
 
       {/* Studio Workspace: fixed 100% body — vault + content, dono ke apne scroll */}
       <div className="flex-1 flex min-h-0 overflow-hidden">
-        {/* Persistent Left Sidebar Asset Vault (Max 20 Audios & Max 20 SRTs) */}
+        {/* Persistent Left Sidebar Asset Vault (Max 20 Audios, 20 SRTs & 20 Texts) */}
         <LeftSidebarVault
           currentActiveTab={activeTab}
           onLoadAudioToTab={(item, targetTab) => {
             const filename = `${item.name}.${item.format || "mp3"}`;
             if (targetTab === "cleaner") {
-              handleSendAudioToCleaner(item.dataUrl, filename);
+              handleSendAudioToCleaner(item.dataUrl, filename, item.linkId);
             } else if (targetTab === "transcribe") {
-              handleSendAudioToTranscribe(item.dataUrl, filename);
+              handleSendAudioToTranscribe(item.dataUrl, filename, undefined, item.linkId);
             } else if (targetTab === "merger") {
               setActiveTab("merger");
             }
           }}
           onLoadSrtToTab={(item, targetTab) => {
+            setPipelineLinkId(item.linkId || null);
             if (targetTab === "transcribe") {
               setPipelineSrt(item.srtContent);
               setPipelineSrtName(item.name);
@@ -265,12 +277,30 @@ export default function Home() {
               setActiveTab("srt-cleaner");
             }
           }}
+          onLoadTextToTab={(item, targetTab) => {
+            if (targetTab === "studio") {
+              setStudioIncomingText({ text: item.textContent, linkId: item.linkId, nonce: Date.now() });
+              setActiveTab("studio");
+            } else if (targetTab === "srt-cleaner") {
+              setPipelineScript(item.textContent);
+              setPipelineScriptLabel(`Vault text (${item.name})`);
+              setPipelineLinkId(item.linkId || null);
+              setActiveTab("srt-cleaner");
+            }
+          }}
         />
 
-        {/* Main Content Container — saare tabs MOUNTED rehte hain (hidden),
-            taaki tab switch karne par chalti task (transcribe/transform) terminate na ho.
-            display:none me timer/XHR/fetch background me chalte rehte hain. */}
-        <main className="flex-1 min-h-0 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 overflow-y-auto overscroll-contain">
+        {/* Main Content Container — all tabs remain mounted (hidden)
+            so background tasks (transcribe/transform) keep running on tab switch. */}
+        <main
+          className={`flex-1 min-h-0 w-full px-4 sm:px-5 lg:px-6 py-5 overflow-y-auto overscroll-contain ${
+            activeTab === "cleaner"
+              ? "xl:overflow-hidden"
+              : activeTab !== "studio"
+              ? "lg:overflow-hidden"
+              : ""
+          }`}
+        >
           <div className={activeTab === "studio" ? "" : "hidden"}>
             <StudioTab
               poolState={poolState}
@@ -279,14 +309,15 @@ export default function Home() {
               persona={activePersona}
               allPersonas={allPersonas}
               onSelectPersona={setActivePersonaId}
-              onOpenPersonaModal={() => setIsPersonaModalOpen(true)}
+              onOpenPersonaModal={() => router.push("/profile")}
+              incomingText={studioIncomingText}
               onSendToMerger={handleSendPartsToMerger}
               onSendToCleaner={handleSendAudioToCleaner}
               onSendToTranscribe={handleSendAudioToTranscribe}
             />
           </div>
 
-          <div className={activeTab === "merger" ? "" : "hidden"}>
+          <div className={activeTab === "merger" ? "lg:h-full lg:min-h-0" : "hidden"}>
             <AudioMergerTab
               initialVoiceoverParts={pipelineVoiceoverParts}
               activePersona={activePersona}
@@ -295,17 +326,18 @@ export default function Home() {
             />
           </div>
 
-          <div className={activeTab === "cleaner" ? "" : "hidden"}>
+          <div className={activeTab === "cleaner" ? "xl:h-full xl:min-h-0" : "hidden"}>
             <AudioCleanerTab
               initialFile={pipelineAudioFile}
               initialSourceLabel={pipelineAudioSource}
+              initialLinkId={pipelineLinkId}
               activePersona={activePersona}
               onSendToTranscribe={handleSendAudioToTranscribe}
               onOpenHistory={() => setIsHistoryModalOpen(true)}
             />
           </div>
 
-          <div className={activeTab === "transcribe" ? "" : "hidden"}>
+          <div className={activeTab === "transcribe" ? "lg:h-full lg:min-h-0" : "hidden"}>
             <AudioToSrtTab
               poolState={poolState}
               onOpenKeys={() => setIsKeyModalOpen(true)}
@@ -315,12 +347,13 @@ export default function Home() {
               initialSrt={pipelineSrt}
               initialSrtName={pipelineSrtName}
               initialScript={pipelineScript}
+              initialLinkId={pipelineLinkId}
               onSendToSrtCleaner={handleSendSrtToCleaner}
               onManualFileSelect={handleClearCleanerScript}
             />
           </div>
 
-          <div className={activeTab === "srt-cleaner" ? "" : "hidden"}>
+          <div className={activeTab === "srt-cleaner" ? "lg:h-full lg:min-h-0" : "hidden"}>
             <SrtCleanerTab
               poolState={poolState}
               onOpenKeys={() => setIsKeyModalOpen(true)}
@@ -331,12 +364,13 @@ export default function Home() {
               initialAudioLabel={pipelineSrtAudioLabel}
               initialScript={pipelineScript}
               initialScriptLabel={pipelineScriptLabel}
+              initialLinkId={pipelineLinkId}
               onClearScript={handleClearCleanerScript}
               onStartNewProject={() => setActiveTab("studio")}
             />
           </div>
 
-          <div className={activeTab === "chat-test" ? "" : "hidden"}>
+          <div className={activeTab === "chat-test" ? "lg:h-full lg:min-h-0" : "hidden"}>
             <ModelTestChatTab
               poolState={poolState}
               onOpenKeys={() => setIsKeyModalOpen(true)}
@@ -346,23 +380,23 @@ export default function Home() {
       </div>
 
       {/* Footer / System Status */}
-      <footer className="shrink-0 border-t border-slate-200 bg-white/90 py-4 text-xs text-slate-500">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <footer className="shrink-0 border-t border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-[#141922]/90 py-3 text-xs text-slate-500 dark:text-slate-400 transition-colors">
+        <div className="w-full px-4 sm:px-5 lg:px-6 flex flex-col sm:flex-row items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-500" />
-            <span>Local FFmpeg Signal Engine Active</span>
+            <span>Local FFmpeg Engine Active</span>
             <span>&bull;</span>
             <span>
-              Voice Character:{" "}
-              <strong className="text-slate-800 font-semibold">{activePersona.name}</strong> ({activePersona.baseVoice})
+              Character:{" "}
+              <strong className="text-slate-800 dark:text-slate-100 font-semibold">{activePersona.name}</strong> ({activePersona.baseVoice})
             </span>
           </div>
-          <div className="flex items-center gap-4 text-[11px] text-slate-500">
+          <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
             <span>
-              Active Project: <strong className="text-slate-700">{activeProject?.name}</strong>
+              Project: <strong className="text-slate-700 dark:text-slate-200">{activeProject?.name}</strong>
             </span>
             <span>
-              TTS Model: <span className="font-mono text-slate-700">{poolState.selectedModel}</span>
+              TTS: <span className="font-mono text-slate-700 dark:text-slate-200">{poolState.selectedModel}</span>
             </span>
           </div>
         </div>

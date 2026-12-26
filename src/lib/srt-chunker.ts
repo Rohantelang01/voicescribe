@@ -64,12 +64,12 @@ const DEFAULT_OPTIONS: Required<SrtChunkOptions> = {
  * Converts seconds to standard SRT timestamp: 00:00:00,000
  */
 export function formatSrtTime(seconds: number): string {
-  const safeSec = Math.max(0, isNaN(seconds) ? 0 : seconds);
-  const pad = (n: number, z = 2) => String(Math.floor(n)).padStart(z, "0");
-  const hrs = pad(safeSec / 3600);
-  const mins = pad((safeSec % 3600) / 60);
-  const secs = pad(safeSec % 60);
-  const ms = String(Math.floor((safeSec % 1) * 1000)).padStart(3, "0");
+  const totalMs = Number.isFinite(seconds) ? Math.floor(Math.max(0, seconds) * 1000 + 1e-7) : 0;
+  const pad = (n: number, digits = 2) => String(Math.floor(n)).padStart(digits, "0");
+  const hrs = pad(totalMs / 3600000);
+  const mins = pad((totalMs % 3600000) / 60000);
+  const secs = pad((totalMs % 60000) / 1000);
+  const ms = pad(totalMs % 1000, 3);
   return `${hrs}:${mins}:${secs},${ms}`;
 }
 
@@ -94,12 +94,12 @@ export function parseSrtTime(timeStr: string): number {
 /**
  * Converts an array of timed cues into standard .srt file format
  */
-export function cuesToSrt(cues: SrtCue[]): string {
+export function cuesToSrt(cues: SrtCue[], minimumDuration = 0.2): string {
   if (!cues || cues.length === 0) return "";
   return cues
     .map((cue, idx) => {
       const start = formatSrtTime(cue.start);
-      const end = formatSrtTime(Math.max(cue.start + 0.2, cue.end));
+      const end = formatSrtTime(Math.max(cue.start + minimumDuration, cue.end));
       return `${idx + 1}\n${start} --> ${end}\n${cue.text.trim()}\n`;
     })
     .join("\n");

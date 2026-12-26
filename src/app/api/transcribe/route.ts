@@ -357,8 +357,16 @@ export async function POST(req: NextRequest) {
     let ignoreDuration = true;
     let customPrompt = "";
     let durationSeconds = 0;
+    let requestedTemperature: number | undefined;
     let audioFileName = "audio.mp3";
     let audioMimeType = "audio/mp3";
+
+    const parseTemperature = (raw: unknown): number | undefined => {
+      if (raw === null || raw === undefined || raw === "") return undefined;
+      const n = typeof raw === "number" ? raw : parseFloat(String(raw));
+      if (!Number.isFinite(n)) return undefined;
+      return Math.max(0, Math.min(1, Math.round(n * 100) / 100));
+    };
 
     if (contentType.includes("multipart/form-data")) {
       const formData = await req.formData();
@@ -381,6 +389,7 @@ export async function POST(req: NextRequest) {
       if (formData.get("durationSeconds")) {
         durationSeconds = parseFloat(formData.get("durationSeconds") as string) || 0;
       }
+      requestedTemperature = parseTemperature(formData.get("temperature"));
 
       const file = formData.get("audio") as File | null;
       if (file && file.size > 0) {
@@ -400,6 +409,7 @@ export async function POST(req: NextRequest) {
       if (typeof body.minWordsPerLine === "number") minWordsPerLine = body.minWordsPerLine;
       if (typeof body.ignoreDuration === "boolean") ignoreDuration = body.ignoreDuration;
       if (typeof body.durationSeconds === "number") durationSeconds = body.durationSeconds;
+      requestedTemperature = parseTemperature(body.temperature);
 
       if (body.audioDataUrl && typeof body.audioDataUrl === "string") {
         const commaIdx = body.audioDataUrl.indexOf(",");
@@ -561,7 +571,7 @@ export async function POST(req: NextRequest) {
           : "Detect the spoken language automatically and transcribe the audio speech verbatim with natural code-switching. Output subtitles in the same spoken language/script.";
 
       const flashUrl = `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${finalGeminiKey}`;
-        const flashPayload = {
+        const flashPayload: Record<string, unknown> = {
           contents: [
             {
               parts: [
@@ -593,6 +603,9 @@ FORMATTING REQUIREMENTS:
             },
           ],
         };
+        if (requestedTemperature !== undefined) {
+          flashPayload.generationConfig = { temperature: requestedTemperature };
+        }
 
         const flashRes = await fetch(flashUrl, {
           method: "POST",
@@ -749,7 +762,7 @@ FORMATTING REQUIREMENTS:
         words?: Array<{ word: string; start: number; end: number }>;
       };
       try {
-        whisperData = await callWhisper("0");
+        whisperData = await callWhisper(requestedTemperature !== undefined ? String(requestedTemperature) : "0");
       } catch (e: unknown) {
         return NextResponse.json(
           { error: e instanceof Error ? e.message : "Groq Whisper failed" },
