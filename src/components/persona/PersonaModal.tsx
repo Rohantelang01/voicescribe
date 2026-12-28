@@ -23,6 +23,7 @@ import {
   Shuffle,
   Search,
   User,
+  Settings,
   Sliders,
   Send,
   Key,
@@ -951,7 +952,7 @@ function PersonaModalContent({
   };
 
   const navTabs: { id: ModalSection; label: string; icon: React.ReactNode }[] = [
-    { id: "profile", label: "Profile", icon: <User className="w-4 h-4" /> },
+    { id: "profile", label: "Settings", icon: <Settings className="w-4 h-4" /> },
     { id: "voice", label: "Voice", icon: <Volume2 className="w-4 h-4" /> },
     { id: "ai", label: "AI Agent", icon: <Sparkles className="w-4 h-4" /> },
     { id: "design", label: "Create Voice", icon: <Wand2 className="w-4 h-4" /> },
@@ -983,7 +984,7 @@ function PersonaModalContent({
               <span className="hidden sm:inline">{fullScreen ? "Studio" : "Close"}</span>
             </button>
 
-            <h1 className="font-bold text-lg tracking-tight text-slate-900 dark:text-white truncate">Profile</h1>
+            <h1 className="font-bold text-lg tracking-tight text-slate-900 dark:text-white truncate">Settings</h1>
 
             {Object.keys(allPersonas).length > 1 && (
               <select
@@ -1930,7 +1931,7 @@ function PersonaModalContent({
                         onClick={buildDefaultVoiceDesignPrompt}
                         className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-600 text-slate-900 dark:text-slate-100 text-xs font-semibold cursor-pointer"
                       >
-                        From Profile
+                        From Settings
                       </button>
                     </div>
                   </div>

@@ -48,11 +48,11 @@ Open-source creator suite built with Next.js 16, React 19, Tailwind CSS 4, and F
 - **Locked timestamps** — only subtitle text changes; original timings are re-attached automatically.
 - Runs on Groq (GPT-OSS / Qwen) and Gemini Flash/Lite text models with automatic fallback.
 
-### 6. Model Test Chat
+### 6. Model Tester
 - Live **Ping All Models** health/latency matrix in capability order.
 - Multi-turn chat playground for testing Groq and Gemini text models directly with your own keys.
 
-### 7. Full-Screen Character Profile & Voice Design Studio (`/profile`)
+### 7. Full-Screen Settings & Voice Design Studio (`/settings`)
 - **12 diverse built-in characters** (6 female, 6 male across history, tech, geography, finance, true crime, documentary, thriller, lifestyle, podcast, meditation, science, and kids content), each using a **DiceBear avatar**.
 - **Avatar Playground** (6 DiceBear styles: Adventurer, Robots, Vector Art, Emojis, Illustrated, Pixel Art).
 - **AI Character Agent** with native multi-step tool calling (Groq & Gemini) — searches all 30 built-in + custom designed voices, suggests avatars inline, interviews naturally in your language, and builds/updates characters.
@@ -136,8 +136,10 @@ voicescribe/
 │   │   │   ├── transcribe/         # Groq Whisper + Gemini transcription
 │   │   │   ├── transform-srt/      # Timestamp-locked subtitle transformer
 │   │   │   └── tts/                # Gemini TTS & Groq Orpheus TTS proxy
+│   │   ├── settings/
+│   │   │   └── page.tsx            # Full-screen Settings & Voice Design Studio page
 │   │   ├── profile/
-│   │   │   └── page.tsx            # Full-screen Character Profile & Voice Design page
+│   │   │   └── page.tsx            # Redirects /profile to /settings
 │   │   ├── globals.css             # Tailwind v4 dual-theme tokens & thin scrollbars
 │   │   ├── layout.tsx              # Root layout, metadata & no-flash theme script
 │   │   └── page.tsx                # Main workspace shell & tab orchestrator
@@ -207,7 +209,7 @@ pnpm build
 ## Documentation
 
 - [`INSTALLATIONGUIDE.md`](INSTALLATIONGUIDE.md) — step-by-step setup for Linux, macOS, and Windows (plus CLI agent prompt)
-- [`docs/USAGE.md`](docs/USAGE.md) — workflows for every tab and `/profile` studio
+- [`docs/USAGE.md`](docs/USAGE.md) — workflows for every tab and `/settings` studio
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — API routes, storage layers, theme system, and module map
 - [`docs/MODELS.md`](docs/MODELS.md) — transcription, TTS, Voice Design, and text model catalog
 - [`src/components/README.md`](src/components/README.md) — UI component folder organization

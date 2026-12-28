@@ -1,16 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="VoiceScribe">
   <defs>
     <linearGradient id="vs-fbg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#f59e0b"/>
-      <stop offset="1" stop-color="#ea580c"/>
+      <stop offset="0" stop-color="#fb923c"/>
+      <stop offset="0.52" stop-color="#f94f2c"/>
+      <stop offset="1" stop-color="#db2777"/>
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="14" fill="url(#vs-fbg)"/>
+  <rect width="64" height="64" rx="16" fill="url(#vs-fbg)"/>
   <g fill="#ffffff">
-    <rect x="14" y="24" width="5" height="16" rx="2.5"/>
-    <rect x="22" y="17" width="5" height="30" rx="2.5"/>
-    <rect x="30" y="11" width="5" height="42" rx="2.5"/>
-    <rect x="38" y="19" width="5" height="26" rx="2.5"/>
-    <rect x="46" y="25" width="5" height="14" rx="2.5"/>
+    <rect x="11.5" y="22" width="5" height="16" rx="2.5" opacity="0.9"/>
+    <rect x="20.5" y="15" width="5" height="28" rx="2.5"/>
+    <rect x="29.5" y="10" width="5" height="36" rx="2.5"/>
+    <rect x="38.5" y="16" width="5" height="25" rx="2.5"/>
+    <rect x="47.5" y="23" width="5" height="13" rx="2.5" opacity="0.9"/>
+    <rect x="16" y="50" width="22" height="4" rx="2" opacity="0.95"/>
+    <rect x="40" y="50" width="8" height="4" rx="2" fill="#fde68a"/>
   </g>
 </svg>

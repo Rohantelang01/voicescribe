@@ -309,7 +309,7 @@ export default function Home() {
               persona={activePersona}
               allPersonas={allPersonas}
               onSelectPersona={setActivePersonaId}
-              onOpenPersonaModal={() => router.push("/profile")}
+              onOpenPersonaModal={() => router.push("/settings")}
               incomingText={studioIncomingText}
               onSendToMerger={handleSendPartsToMerger}
               onSendToCleaner={handleSendAudioToCleaner}

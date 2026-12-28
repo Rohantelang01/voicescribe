@@ -59,8 +59,8 @@ Copy and paste this prompt into your CLI agent:
 ```text
 Please help me set up the VoiceScribe project on my machine:
 
-1. Pre-flight Check: Detect my operating system and check if Node.js (v20.19+), pnpm (v11+), Git, and FFmpeg are already installed (check their versions).
-2. Report & Confirm: Show me a clear summary table of what is already installed vs. what is missing. Tell me what needs to be installed, and ask for my confirmation ("Would you like to proceed with the setup?") before running any install commands.
+1. Pre-flight Check: Detect my operating system and check if Node.js (v20.19+), pnpm (v11+), Git, and FFmpeg are already installed (check their versions) and verify available disk space (~1.5-2 GB free space recommended).
+2. Report & Confirm: Show me a clear summary table of what is already installed vs. what is missing, along with the approximate download size/disk space needed for any missing tools and dependencies. Tell me what needs to be installed, and ask for my confirmation ("Would you like to proceed with the setup?") before running any install commands.
 3. Installation (on my approval): Once I confirm ("yes", "proceed", "let's do it", etc.):
    - Install any missing system tools using the proper package manager (winget on Windows, Homebrew on macOS, or apt/dnf/pacman on Linux).
    - If pnpm is missing, install it via 'npm install -g pnpm@11' or 'corepack enable'.
@@ -75,9 +75,9 @@ Please help me set up the VoiceScribe project on my machine:
 
 | Phase | What the Agent Does |
 |---|---|
-| **1. Inspection** | Runs non-destructive checks (`node -v`, `git --version`, `ffmpeg -version`) to see what you already have. |
-| **2. Transparency** | Displays a clear summary of what's installed vs. missing, and pauses for your approval. |
-| **3. Installation** | On your confirmation, installs missing tools, clones the repo, and runs `npm install`. |
+| **1. Inspection** | Runs non-destructive checks (`node -v`, `pnpm -v`, `git --version`, `ffmpeg -version`) to see what you already have. |
+| **2. Transparency** | Displays a clear summary of what's installed vs. missing, approximate size, and pauses for your approval. |
+| **3. Installation** | On your confirmation, installs missing tools, clones the repo, and runs `pnpm install`. |
 | **4. Hand-off** | Sends you a completion message with the exact command to start the dev server and test the app. |
 
 > **Next step after launch:** Open `http://localhost:3000`, click the **Keys** button in the header, and add your free Groq and Gemini API keys (see [Section 3](#3-add-api-keys-groq--gemini)).
@@ -276,7 +276,7 @@ The app interface will open without keys, but transcription and TTS features req
 
 ## 4. Sanity Check ✅
 
-1. Verify that the workspace tabs load: **Voiceover Studio**, **Audio Merger**, **Audio Cleaner**, **Audio to SRT**, **SRT Cleaner**, and **Model Test Chat**, plus the **Profile** studio page (`/profile`).
+1. Verify that the workspace tabs load: **Voiceover Studio**, **Audio Merger**, **Audio Cleaner**, **Audio to SRT**, **SRT Cleaner**, and **Model Tester**, plus the **Settings** studio page (`/settings`).
 2. Toggle between **Dark** and **Light** modes using the theme button in the top bar.
 3. Go to **Audio to SRT**, upload a short audio clip, and transcribe with `Groq Whisper Large v3 Turbo`.
 4. Verify that your transcription appears in the **Asset Vault** in the left sidebar and persists after page refresh.
@@ -326,7 +326,7 @@ pnpm dev
 ## More Documentation
 
 - [`README.md`](README.md) — Project overview, features & folder structure
-- [`docs/USAGE.md`](docs/USAGE.md) — Step-by-step guides for every tab & `/profile`
+- [`docs/USAGE.md`](docs/USAGE.md) — Step-by-step guides for every tab & `/settings`
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — API routes, storage layers & technical details
 - [`docs/MODELS.md`](docs/MODELS.md) — AI models, Voice Design & quota optimization
 - [`src/components/README.md`](src/components/README.md) — Component folder organization

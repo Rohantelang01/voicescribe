@@ -1097,7 +1097,7 @@ export default function StudioTab({
               type="button"
               onClick={onOpenPersonaModal}
               className="relative w-16 h-16 rounded-full overflow-hidden border-2 border-blue-500/80 shadow-lg shrink-0 flex items-center justify-center bg-gradient-to-br from-blue-600 to-indigo-600 hover:scale-105 transition-transform cursor-pointer"
-              title="Open Profile & Characters"
+              title="Open Settings & Characters"
             >
               {persona.avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -1132,7 +1132,7 @@ export default function StudioTab({
                   type="button"
                   onClick={onOpenPersonaModal}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#222937] hover:bg-slate-200 dark:hover:bg-[#2a3344] border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
-                  title="Edit character in Profile"
+                  title="Edit character in Settings"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
                   Edit

@@ -1,6 +1,6 @@
 # VoiceScribe — Usage Guide
 
-VoiceScribe is structured as a connected 5-step audio pipeline plus a Model Test Chat playground and a full-screen Character Profile & Voice Design Studio (`/profile`).
+VoiceScribe is structured as a connected 5-step audio pipeline plus a Model Tester playground and a full-screen Settings & Voice Design Studio (`/settings`).
 
 ```text
 1. Studio  →  2. Merger  →  3. Cleaner  →  4. Audio to SRT  →  5. SRT Cleaner
@@ -22,7 +22,7 @@ Every tab hands its output directly to the next step, and the **Asset Vault** (l
 
 ## 1. Studio (Voiceover Generation)
 
-1. Choose one of the **12 built-in characters** (each has a unique DiceBear avatar, Gemini voice, pacing, and director prompt) or click **Profile** to customize/create one.
+1. Choose one of the **12 built-in characters** (each has a unique DiceBear avatar, Gemini voice, pacing, and director prompt) or click the **Settings** (`⚙`) icon in the top bar to customize/create one.
 2. Paste your script — long scripts are automatically split at sentence boundaries into a clean **2-column card grid**.
 3. Use optional toolbar tools for **Director Prompt**, **Dual Speaker**, **Paste & Split**, **Sample Script**, or **Emotion Enhancement**.
 4. Generate parts, preview audio, and send straight to **Merger**, **Cleaner**, or **Audio to SRT**.
@@ -63,16 +63,16 @@ Every tab hands its output directly to the next step, and the **Asset Vault** (l
 3. Pick provider/model and run **Transform SRT**.
 4. Original timestamps stay locked — verify in the live sync preview, then copy or download `.srt`.
 
-## 6. Model Test Chat
+## 6. Model Tester
 
 - Click **Ping All Models** to check live availability and latency across your configured API keys.
 - Use the multi-turn chat panel to test prompts and response quality on any model.
 
-## Character Profile & Voice Design Studio (`/profile`)
+## Settings & Voice Design Studio (`/settings`)
 
-Click **Profile** in the top bar to open the full-screen character studio:
+Click the **Settings** (`⚙`) icon in the top bar to open the full-screen character and voice studio:
 - **Left Quick-Access Card** — compact zero-scroll summary with **Save Persona**, **New Persona**, **Clone**, **Build Character with AI**, **Copy Prompt**, **Create Voice**, **Export / Upload / Paste / Reset**, and **Back to Studio / Delete**.
-- **Profile Tab** — edit details, pacing, director prompt, sample scripts, and pick DiceBear avatars in **Avatar Playground**.
+- **Settings Tab** — edit details, pacing, director prompt, sample scripts, and pick DiceBear avatars in **Avatar Playground**.
 - **Voice Tab** — browse and assign any of the 30 prebuilt Gemini voices or your custom designed voices.
 - **AI Agent Tab** — chat naturally with a tool-calling agent that inspects your characters, searches voices, suggests clickable avatars, and creates or edits personas.
 - **Create Voice Tab** — design custom Gemini 3.8 prompted voices with explicit gender, pitch, accent, age, language, and optional base-voice remix, preview sample audio, and manage your project's voice quota.

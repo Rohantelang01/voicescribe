@@ -5,7 +5,7 @@
 VoiceScribe is built with **Next.js 16 (App Router)**, **React 19**, **Tailwind CSS 4**, and local **FFmpeg**.
 
 - All main workspace tabs stay mounted inside `src/app/page.tsx` (toggled via CSS `hidden`) so active uploads, transcriptions, and transforms continue running when switching tabs.
-- Character editing, the AI Character Agent, and the Gemini Voice Design Studio live on a dedicated full-screen route at `/profile` (`src/app/profile/page.tsx`).
+- Character editing, the AI Character Agent, and the Gemini Voice Design Studio live on a dedicated full-screen route at `/settings` (`src/app/settings/page.tsx`, with `/profile` redirecting to `/settings`).
 - **Dual theming** (Dark default + Light) uses `@custom-variant dark (&:where(.dark, .dark *));` in `src/app/globals.css`, synchronized via `ThemeProvider.tsx`, `ThemeToggle.tsx`, and a no-flash inline script in `src/app/layout.tsx`.
 - **Desktop split layouts** lock `<main>` overflow on 2-column tabs and give each column its own independent scroll container (`overflow-y-auto overscroll-contain`) with slim theme-matched scrollbars.
 

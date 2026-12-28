@@ -11,7 +11,7 @@ import {
   Key,
   Scissors,
   Bot,
-  User,
+  Settings,
 } from "lucide-react";
 import {
   FEATURE_ORDER,
@@ -118,12 +118,12 @@ export default function Header({
             </button>
 
             <Link
-              href="/profile"
-              className="flex items-center gap-2 h-9 px-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold shadow-sm transition-all shrink-0"
-              title="Open Character Profile"
+              href="/settings"
+              className="w-9 h-9 rounded-xl flex items-center justify-center bg-gradient-to-br from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-sm transition-all shrink-0"
+              title="Settings"
+              aria-label="Settings"
             >
-              <User className="w-4 h-4" />
-              <span className="hidden sm:inline">Profile</span>
+              <Settings className="w-4 h-4" />
             </Link>
           </div>
         </div>
